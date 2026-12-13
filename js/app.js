@@ -924,10 +924,16 @@
       <div class="endnav">${i ? `<button data-act="end" data-arg="${i - 1}">Back</button>` : "<span></span>"}${i < 4 ? `<button class="primary" data-act="end" data-arg="${i + 1}">Next: ${END_TITLES[i + 1]}</button>` : ""}</div>`, { solid: true });
   }
 
+  // A source is plain text, or { text, url } for an online source with a link.
+  function sourceItem(it) {
+    if (typeof it === "string") return `<li>${esc(it)}</li>`;
+    return `<li>${esc(it.text)} <a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.url)}</a></li>`;
+  }
+
   function showSources() {
     const back = S.phase === "wrap" ? `<button class="primary" data-act="end" data-arg="4">Back</button>` : `<button class="primary" data-act="title">Back</button>`;
     showScreen(`<h1>Sources</h1>
-      ${AI.SOURCES.map((g) => `<div class="card"><h2>${esc(g.group)}</h2><ul>${g.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul></div>`).join("")}
+      ${AI.SOURCES.map((g) => `<div class="card"><h2>${esc(g.group)}</h2>${g.note ? `<p class="small">${esc(g.note)}</p>` : ""}<ul class="sources">${g.items.map(sourceItem).join("")}</ul></div>`).join("")}
       <div class="card"><h2>About this game</h2><p>${esc(T.disclaimer)}</p><p>${esc(T.costNote)}</p><p>${esc(T.aiCredit)}</p><p class="small">3D graphics use three.js (MIT License).</p></div>
       <div class="endnav"><span></span>${back}</div>`, { solid: true });
   }

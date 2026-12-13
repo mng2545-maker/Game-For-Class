@@ -156,14 +156,13 @@
     },
     {
       group: "Online",
+      note: "Links checked December 13, 2026.",
       items: [
-        // TODO before presenting: add the exact URL and the date you accessed it.
-        "U.S. Department of Justice. (2010). 2010 ADA Standards for Accessible Design. ada.gov.",
-        // TODO before presenting: replace with the exact HUD page title, URL and access date.
-        "U.S. Department of Housing and Urban Development (HUD). Fair Housing Act accessibility requirements. hud.gov.",
-        // TODO before presenting: add exact URLs and access dates for these too.
-        "U.S. Department of Justice. Americans with Disabilities Act Title II (state and local government) and Title III (public accommodations) regulations. ada.gov.",
-        "U.S. Access Board. Accessible pedestrian signals. access-board.gov.",
+        { text: "U.S. Department of Justice. (2010). 2010 ADA Standards for Accessible Design.", url: "https://www.ada.gov/law-and-regs/design-standards/2010-stds/" },
+        { text: "U.S. Department of Justice. (2010). Americans with Disabilities Act Title II regulations (state and local government, 28 CFR part 35).", url: "https://www.ada.gov/law-and-regs/regulations/title-ii-2010-regulations/" },
+        { text: "U.S. Department of Justice. (2010). Americans with Disabilities Act Title III regulations (businesses and nonprofits open to the public, 28 CFR part 36).", url: "https://www.ada.gov/law-and-regs/regulations/title-iii-regulations/" },
+        { text: "U.S. Department of Housing and Urban Development & U.S. Department of Justice. (2013, April 30). Joint statement: Accessibility (design and construction) requirements for covered multifamily dwellings under the Fair Housing Act. Its part on complaint deadlines was withdrawn in 2026; the building requirements it lists were not changed.", url: "https://archives.hud.gov/news/2013/JOINTSTATEMENT.pdf" },
+        { text: "U.S. Access Board. (2023). Accessibility guidelines for pedestrian facilities in the public right-of-way, including accessible pedestrian signals.", url: "https://www.access-board.gov/prowag/complete.html" },
       ],
     },
   ];

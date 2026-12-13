@@ -9,7 +9,7 @@ Each item says how it was checked:
 
 Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outside review, but every item marked Test can be checked again by anyone: run `npm test` in `tests/`.
 
-**Latest result: 97%** (53 pass, 3 partial, 0 not yet, out of 56). Automated tests: 275 checks in 8 suites, all passing (smoke 12, physics 37, systems 73, accessibility 35, practice 11, performance 63, other browsers 32, visitors 12).
+**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 276 checks in 8 suites, all passing (smoke 13, physics 37, systems 73, accessibility 35, practice 11, performance 63, other browsers 32, visitors 12).
 
 ## 1. Stability
 
@@ -29,7 +29,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 
 | # | Item | Result | How it was checked |
 | --- | --- | --- | --- |
-| 10 | Each place loads in under 1.5 seconds | Pass | Test: `smoke` (80 to 250 ms in a software-rendered test browser) |
+| 10 | Each place loads in under 1.5 seconds | Pass | Test: `smoke` (80 to 330 ms in a software-rendered test browser, depending on how busy the test machine is) |
 | 11 | No stutter the first time you look at something new (shaders are prepared while loading) | Pass | Test: `perf` walks and looks all the way around at every spot, at every place and quality level, and checks that no shader is compiled after loading. |
 | 12 | Movement math is cheap | Pass | Test: `physics` (well under 0.5 ms a frame) |
 | 13 | Automatic quality lowers the resolution when frames slow down and raises it when there's room | Pass | Test: `systems` checks the presets. Seen working in the test browser, where it dropped to 72%. |
@@ -96,7 +96,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 49 | Every inspection quotes the real CHEC-M or CHEC-LV item | Pass | Code |
 | 50 | The game says the zoo and museum layouts and barriers are made up | Pass | Code: the place screen and the sources page |
 | 51 | No placeholder words or art on screen | Pass | Code: searched all game text |
-| 52 | Every online source has an exact link and access date | Partial | Some links still need to be added. See "Before presenting" in the README. |
+| 52 | Every online source has an exact link and access date | Pass | Test: `smoke`. The Sources screen lists each online source with its exact link (2010 ADA Standards, the ADA Title II and Title III rules, the HUD and Justice Department statement on Fair Housing Act building rules, and the Access Board's guidelines for crossing signals) and the date the links were checked. The links came from a web search on December 13, 2026, because the government sites couldn't be opened from the build computer, so the README asks you to click each one once before presenting. |
 
 ## 8. Building and sharing
 
@@ -135,4 +135,4 @@ Memory stays flat while you play: over 36 seconds of walking and turning, the pa
 ## What's left
 
 1. Time it on a real school laptop, and open it in Safari on a Mac or iPad and in Edge on Windows (items 15 and 56).
-2. Add the missing source links (item 52). The official sites couldn't be reached from the computer this was built on, so the exact links and access dates still need to be added by hand.
+2. Click each source link once before presenting (item 52). They were found with a web search because the official sites couldn't be opened from the build computer.

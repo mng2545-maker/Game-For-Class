@@ -122,7 +122,7 @@ The `browsers` test needs Firefox and `geckodriver`, and WebKitGTK's `WebKitWebD
 
 ## Before presenting
 
-- [ ] Add exact URLs and access dates for the online sources (`AI.SOURCES` in `js/content.js`): the 2010 ADA Standards, the HUD Fair Housing Act page, the ADA Title II and Title III regulations, and the Access Board's accessible pedestrian signals page.
+- [ ] Click each link on the Sources screen once to make sure it still opens. The links (`AI.SOURCES` in `js/content.js`) were found with a web search on December 13, 2026, because the government sites couldn't be opened from the computer this was built on. If you open them on a later day, change the "Links checked" date to that day.
 - [ ] Make sure the AI credit line matches the course AI policy (`aiCredit` in `js/content.js`).
 - [ ] The University Square elevator Braille and chime spot is based on an audit item marked "[Verify]". Confirm it, or change that spot.
 - [ ] Check that every University Square spot tagged "From my real audit" matches the audit.

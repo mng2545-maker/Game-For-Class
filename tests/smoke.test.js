@@ -30,6 +30,21 @@ const { launch, openGame, suite } = require("./lib");
     T.check(`${loc}: loads in under 1.5 s`, r.loadMs < 1500, r.loadMs + " ms");
     T.check(`${loc}: both visitors, with and without fixes, and all 5 wrap-up screens`, r.screens && r.sources, r);
   }
+  // Every online source has an exact https link and the date the links were checked.
+  const src = await page.evaluate(() => {
+    AI.debug.ACTS.sources();
+    const online = AI.SOURCES.find((g) => g.group === "Online");
+    const links = [...document.querySelectorAll("#screen .sources a")];
+    return {
+      items: online.items.length,
+      allHaveUrl: online.items.every((it) => typeof it === "object" && /^https:\/\/[^\s]+$/.test(it.url)),
+      shown: links.length,
+      safe: links.every((a) => a.target === "_blank" && /noopener/.test(a.rel)),
+      dated: /checked [A-Z][a-z]+ \d{1,2}, \d{4}/.test(online.note || "") && document.querySelector("#screen").textContent.includes(online.note),
+    };
+  });
+  T.check("every online source has an exact link and a checked date", src.allHaveUrl && src.shown === src.items && src.safe && src.dated, src);
+
   await page.evaluate(() => AI.debug.ACTS.practice());
   await page.waitForTimeout(500);
   T.check("practice room starts", await page.evaluate(() => AI.debug.S.phase === "practice"));
