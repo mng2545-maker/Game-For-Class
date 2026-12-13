@@ -60,6 +60,7 @@ Each place is one file in `js/`. Every inspection spot is one block with its nam
 - The 3D view can be played without a mouse, using the keys above.
 - Short messages are announced to screen readers.
 - Pass or barrier is never shown by color alone. There are always words and an icon.
+- Every screen and panel was checked with the axe accessibility checker (WCAG 2.1 A and AA rules plus best practices), with no violations.
 
 ## Before presenting
 

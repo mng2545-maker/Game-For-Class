@@ -68,6 +68,7 @@
   // ================================================================ screens
   function showScreen(html, o = {}) {
     closePanel(true);
+    $("#toasts").innerHTML = ""; // messages from the 3D view don't carry over
     const sc = $("#screen");
     sc.className = o.solid ? "solid" : "";
     sc.innerHTML = `<div class="wrap">${html}</div>`;
@@ -281,11 +282,31 @@
     enter3D();
   }
 
+  // Steps can be done out of order: if this one is already done, move on.
+  function practiceAlreadyDone(id) {
+    const inZone = (zid) => [...E.zoneInside].some((z) => z.id === zid);
+    const answered = (sid) => !!(S.insp[sid] && S.insp[sid].answer);
+    switch (id) {
+      case "walk": return inZone("p_circle") ? ["zone", "p_circle"] : null;
+      case "inspect": return answered("p_door30") ? ["inspected", "p_door30"] : null;
+      case "chair": return E.player.mode === "chair" ? ["mode", "chair"] : null;
+      case "lowvision": return E.player.mode === "lowvision" ? ["mode", "lowvision"] : null;
+      case "light": return answered("p_light") ? ["inspected", "p_light"] : null;
+    }
+    return null;
+  }
+
   function practiceStep() {
     const P = S.practice, steps = S.loc.steps;
     const step = steps[P.step];
     E.setBeacon(step.beacon || null);
     updateHUD();
+    const done = practiceAlreadyDone(step.id);
+    if (done) {
+      const at = P.step;
+      setTimeout(() => { if (S.practice === P && P.step === at) practiceCheck(...done); }, 900);
+      return;
+    }
     if (step.id === "done") {
       toast("Practice done! You measured, scored and tried the space yourself.", "good");
       setTimeout(() => {
@@ -763,7 +784,7 @@
       const m = r.met.find((x) => x.spot === s.id);
       if (m) return `<td class="no">Hit it: ${esc(m.label)}</td>`;
       if (r.smooth.find((x) => x.spot === s.id)) return `<td class="yes">Fixed. Easy.</td>`;
-      return `<td>Didn't get there</td>`;
+      return `<td>Didn't go this way</td>`;
     };
     if (i === 0) {
       body = `<div class="card"><h2>How the visits went</h2>
@@ -790,6 +811,7 @@
           <div><span class="small">You spent</span><strong>${money(spent())}</strong></div>
           <div><span class="small">The cheapest fixes that still work</span><strong>${money(cheapest)}</strong></div>
         </div>
+        ${cheapest > T.budget ? `<p>Here, even the cheapest fixes that work cost more than your ${money(T.budget)} budget. Someone has to decide which barriers wait, and who keeps paying for them.</p>` : ""}
         <p>Fixes that cost $100 or less:</p><ul>${free.map(({ s, f }) => `<li>${esc(s.name)}: ${esc(f.label)} (${f.cost ? money(f.cost) : "free"})</li>`).join("")}</ul>
         <p>${esc(AI.WRAP.tradeoff)}</p>
         <p class="quote">"${esc(AI.WRAP.cheap)}"</p><p class="small">My instructor's feedback on my real audit.</p></div>`;

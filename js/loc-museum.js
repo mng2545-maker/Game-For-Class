@@ -128,8 +128,9 @@
         }
       });
       if (aps) {
-        W.zone(-2.4, 32, 2.4, 34.6, "apsFar", { act: (api) => api.toast("The button chirps. A voice says: \"Walk sign is on to cross Fine Arts Drive.\"", "info", 4500) });
-        W.zone(-2.4, 19.4, 2.4, 22, "apsNear", { act: (api) => api.toast("The button chirps. A voice says: \"Walk sign is on to cross Fine Arts Drive.\"", "info", 4500) });
+        // On Rosa's visit the crosswalk spot already tells her about the new signal.
+        W.zone(-2.4, 32, 2.4, 34.6, "apsFar", { act: (api) => { if (!(api.phase === "p2" && api.visitor === "rosa")) api.toast("The button chirps. A voice says: \"Walk sign is on to cross Fine Arts Drive.\"", "info", 4500); } });
+        W.zone(-2.4, 19.4, 2.4, 22, "apsNear", { act: (api) => { if (!(api.phase === "p2" && api.visitor === "rosa")) api.toast("The button chirps. A voice says: \"Walk sign is on to cross Fine Arts Drive.\"", "info", 4500); } });
       }
 
       // ---- the plaza on top of the hill
@@ -283,7 +284,7 @@
       if (rrOpener) {
         W.cyl(16.0, F, -15.3, 0.05, 1.0, "#5c6166", { seg: 10 });
         W.sign(16.0, F + 0.95, -15.24, 0.16, 0.16, 0, { bg: "#1f5fa8", fg: "#ffffff", lines: [{ text: "♿", size: 0.7 }] }, { depth: 0.04 });
-        W.pick([15.8, F + 0.7, -15.5, 16.2, F + 1.2, -15.1], { type: "button", prompt: "Click the push button", act: (api) => api.E.world.doors.rrDoor.set(true) });
+        W.pick([15.8, F + 0.7, -15.5, 16.2, F + 1.2, -15.1], { type: "button", prompt: "Click the push button", act: (api) => { if (api.phase === "p2") api.meet("msRrDoor"); api.E.world.doors.rrDoor.set(true); } });
       }
       // toilet with grab bars on two walls, and a sink with knee space
       W.cyl(15.53, F, -19.95, 0.2, 0.42, "#f6f6f4", { seg: 16 });
@@ -472,7 +473,7 @@
         barrier: false,
         fixes: [{ id: "sliding", label: "Replace it with sliding doors anyway", cost: 4000, works: false }, LEAVE_IT],
         zone: { maya: [24.3, -15.4, 26.8, -12.6] },
-        normal: { maya: "The push button is right beside the door, on the latch side. The door swings open, and you roll in over a flat sill." },
+        normal: { maya: "There is a push button right beside the door, on the latch side, and the sill is flat. Press the button, and the door swings open for you." },
         who: "owner",
         whoWhy: "The museum owns its doors.",
       },
