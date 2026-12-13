@@ -9,7 +9,7 @@ Each item says how it was checked:
 
 Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outside review, but every item marked Test can be checked again by anyone: run `npm test` in `tests/`.
 
-**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 282 checks in 8 suites, all passing (smoke 13, physics 37, systems 77, accessibility 35, practice 11, performance 63, other browsers 34, visitors 12).
+**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 284 checks in 8 suites, all passing (smoke 13, physics 37, systems 79, accessibility 35, practice 11, performance 63, other browsers 34, visitors 12).
 
 ## 1. Stability
 
@@ -32,7 +32,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 10 | Each place loads in under 1.5 seconds | Pass | Test: `smoke` (80 to 330 ms in a software-rendered test browser, depending on how busy the test machine is) |
 | 11 | No stutter the first time you look at something new (shaders are prepared while loading) | Pass | Test: `perf` walks and looks all the way around at every spot, at every place and quality level, and checks that no shader is compiled after loading. |
 | 12 | Movement math is cheap | Pass | Test: `physics` (well under 0.5 ms a frame) |
-| 13 | Automatic quality lowers the resolution when frames slow down and raises it when there's room | Pass | Test: `systems` checks the presets. Seen working in the test browser, where it dropped to 72%. |
+| 13 | Automatic quality lowers the resolution when frames slow down and raises it when there's room | Pass | Test: `systems` feeds it slow frames, then fast ones: it drops to 60%, climbs back to 100%, and saves where it settled. Next time the game opens it starts there, so a slower laptop doesn't stutter for the first few seconds while it adjusts. |
 | 14 | Quality presets: Automatic, Low, Medium, High | Pass | Test: `systems` |
 | 15 | Holds 60 frames a second on a typical classroom laptop | Partial | Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2 to 3.7 ms of JavaScript and garbage collection 0.2 to 0.4% of the time. A few single frames took longer, up to 26.6 ms in the measured run. That is under the test's 33 ms limit but would show as one skipped frame at 60 fps. A profile showed those slow frames came from the test machine drawing with software on 4 shared cores, not from the game's code. The graphics load is small for built-in laptop graphics: at most 407 draw calls, 60,000 triangles and 58 MB of textures. See "Measured performance" below. Not yet timed on a real school laptop, because the test machine has no graphics chip. To make that quick, the game has a built-in speed test (**Settings → Test this computer**, tested in `systems` and `browsers`). It times real frames, including the graphics chip's work, at all three places and gives a plain verdict and a result to copy. |
 

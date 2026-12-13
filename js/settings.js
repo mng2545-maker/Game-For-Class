@@ -22,6 +22,7 @@
     captions: true,
     textSize: "normal", // normal | large | larger
     showFps: false,
+    autoScale: 1, // the resolution Automatic graphics settled on last time (0.6 to 1), so it starts there
     padLayout: "standard", // standard | swapAB | swapSticks | both
     keys: null, // filled in below
   };
@@ -79,6 +80,7 @@
   settings.padButtons = { ...PAD_DEFAULTS };
   if (saved.padButtons && typeof saved.padButtons === "object")
     for (const a of Object.keys(PAD_DEFAULTS)) if (Number.isInteger(saved.padButtons[a]) && saved.padButtons[a] >= 0 && saved.padButtons[a] < 32) settings.padButtons[a] = saved.padButtons[a];
+  settings.autoScale = Math.min(1, Math.max(0.6, Number(settings.autoScale) || 1));
   // The operating system's "reduce motion" choice is the default.
   if (saved.reduceMotion === undefined && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     settings.reduceMotion = true;

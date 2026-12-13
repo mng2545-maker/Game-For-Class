@@ -430,6 +430,31 @@ const { launch, openGame, suite, sleep } = require("./lib");
   T.check("speed test: Esc, the Stop button, controller B and hiding the tab all stop it", stops.esc && stops.stopButton && stops.padB && stops.tabHidden, stops);
   T.check("speed test: not offered from the pause menu, and the title screen comes back after", stops.notInPause && stops.titleBack, stops);
 
+  // ---------------------------------------------------------------- Automatic graphics remembers where it settled
+  // Feed the frame watcher slow frames, then fast ones, the way a slower laptop would.
+  const feed = (ms, seconds) => ev(([ms, seconds]) => {
+    const E = AI.engine, was = E.paused;
+    E.paused = false; // only for these synchronous calls, so no game frame runs in between
+    for (let t = 0; t < seconds; t += ms / 1000) E.watchFrameTime(ms / 1000);
+    E.paused = was;
+    return { scale: +E.scale.toFixed(3), saved: AI.settings.autoScale, stored: JSON.parse(localStorage.getItem("accessInspector.settings.v1") || "{}").autoScale };
+  }, [ms, seconds]);
+  await ev(() => { AI.setSetting("quality", "auto"); AI.setSetting("autoScale", 1); AI.engine.scale = 1; AI.engine.frameAvg = 1 / 60; AI.engine.qualityT = 0; });
+  const slow = await feed(40, 8);
+  await page.reload();
+  await page.waitForFunction(() => window.AI && AI.engine);
+  const after = await ev(() => ({ scale: +AI.engine.scale.toFixed(3), ratio: AI.engine.renderer.getPixelRatio() }));
+  const qSwap = await ev(() => {
+    AI.setSetting("quality", "high");
+    const high = AI.engine.scale;
+    AI.setSetting("quality", "auto");
+    return { high, auto: +AI.engine.scale.toFixed(3) };
+  });
+  const fast = await feed(8, 40);
+  T.check("Automatic graphics lowers the resolution on a slow computer and starts there next time", slow.scale < 1 && slow.saved === slow.scale && slow.stored === slow.scale && after.scale === slow.scale && qSwap.high === 1 && qSwap.auto === slow.scale, { slow, after, qSwap });
+  T.check("Automatic graphics raises the resolution again when there's room, and remembers that too", fast.scale > slow.scale && fast.saved === fast.scale, { slow, fast });
+  await ev(() => { AI.setSetting("autoScale", 1); localStorage.clear(); });
+
   // ---------------------------------------------------------------- no WebGL at all
   const ctx2 = await browser.newContext();
   const p2 = await ctx2.newPage();

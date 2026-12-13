@@ -38,7 +38,7 @@ You can change every letter key in **Settings → Keys**, and move each controll
 Open **Settings** from the title screen or the pause menu. Changes save on this computer right away.
 
 - **Controls:** look speed, invert up and down, controller layout, and your own keys.
-- **Display:** graphics quality (Automatic, Low, Medium, High), field of view, text size (Normal, Large, Larger) and a frame-rate counter. On Automatic, the game lowers its resolution when frames slow down and raises it again when there's room.
+- **Display:** graphics quality (Automatic, Low, Medium, High), field of view, text size (Normal, Large, Larger) and a frame-rate counter. On Automatic, the game lowers its resolution when frames slow down and raises it again when there's room. It remembers where it settled, so next time it starts there.
 - **Speed test** (title screen Settings only): **Test this computer** tours all three places for about 20 seconds at your graphics setting, then says whether the game runs smoothly here (Smooth, Mostly smooth or Choppy), with frames a second for each place. It offers Low graphics if needed. **Copy result** gives one line with the browser, graphics chip and numbers. Nothing is sent anywhere. **Esc**, **Stop** or controller **B** ends it early.
 - **Motion:** head bob, and Reduce motion (no bobbing, no pulsing markers, short fades). If your computer is set to reduce motion, the game starts with this on.
 - **Sound:** main, effects and background volume, and captions for sounds, like [Door opens] or [Crossing signal chirps].

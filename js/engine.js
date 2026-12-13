@@ -104,7 +104,7 @@
       this.buildBody();
       this.buildHighlight();
       this.bindInput();
-      this.scale = 1; // dynamic resolution, 0.6 to 1
+      this.scale = this.savedAutoScale(); // dynamic resolution, 0.6 to 1, starting where it settled last time
       this.frameAvg = 1 / 60;
       this.qualityT = 0;
       this.goodRuns = 0;
@@ -182,9 +182,24 @@
       }
     }
 
-    // Graphics presets. "auto" starts high and lowers the resolution if frames get slow.
+    savedAutoScale() {
+      const v = Number(AI.settings && AI.settings.autoScale) || 1;
+      return Math.min(1, Math.max(0.6, v));
+    }
+
+    // Remember the resolution Automatic graphics settled on, so next time it starts there
+    // instead of starting high and stuttering for a moment on a slower computer.
+    saveAutoScale() {
+      if (!AI.setSetting || !AI.settings) return;
+      const v = +this.scale.toFixed(3);
+      if (Math.abs((AI.settings.autoScale || 1) - v) > 0.005) AI.setSetting("autoScale", v);
+    }
+
+    // Graphics presets. "auto" starts at the resolution it settled on last time and lowers it
+    // if frames get slow, or raises it when there's room.
     applyQuality() {
       const q = (AI.settings && AI.settings.quality) || "auto";
+      const wasAuto = this.quality === "auto";
       const dpr = window.devicePixelRatio || 1;
       const r = this.renderer;
       const preset = {
@@ -195,6 +210,7 @@
       }[q] || { ratio: 1, shadows: true, map: 2048 };
       this.quality = q;
       if (q !== "auto") this.scale = 1;
+      else if (!wasAuto) this.scale = this.savedAutoScale(); // switched back to Automatic
       this.baseRatio = preset.ratio;
       r.setPixelRatio(Math.max(0.5, preset.ratio * this.scale));
       if (r.shadowMap.enabled !== preset.shadows) {
@@ -228,6 +244,7 @@
         this.scale = Math.max(0.6, this.scale * 0.85);
         this.goodRuns = 0;
         this.applyQuality();
+        this.saveAutoScale();
       } else if (ms > 22 && this.scale <= 0.6 && (this.autoMap || 2048) > 1024) {
         this.autoMap = 1024;
         this.applyQuality();
@@ -236,6 +253,7 @@
           this.goodRuns = 0;
           this.scale = Math.min(1, this.scale * 1.1);
           this.applyQuality();
+          this.saveAutoScale();
         }
       } else this.goodRuns = 0;
     }
