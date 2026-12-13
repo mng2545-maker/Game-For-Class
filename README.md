@@ -103,6 +103,8 @@ The `tests` folder drives the real game in a headless browser and checks it from
 | `systems` | Settings and saving, Continue, key changes, the pause menu, captions, sounds, the compass, HUD layout at three sizes, the hover outline, the controller and its layouts, touch controls, a graphics-card reset, switching tabs, blocked storage, and the screen shown when 3D graphics can't start. |
 | `a11y` | The axe accessibility checker (WCAG 2.1 A and AA plus best practices) on every screen and panel. |
 | `practice` | The practice room played with the keyboard alone. |
+| `perf` | Performance budgets at every place and quality level: CPU time per frame, no frame long enough to stutter, no shaders compiled mid-play, garbage collection, draw calls, triangles and graphics memory. Prints a table of the numbers. |
+| `browsers` | Plays the game in Firefox and in WebKit (the engine Safari uses): every place draws, keys, pointing at things, the pause menu, settings, a visit, the report, sound, and no script errors. A browser that isn't installed is skipped. |
 | `visitors` | An autopilot plays Maya and Rosa through every place, with no fixes and with fixes. Every visit must play to its end, and with fixes, each visitor must reach her goal on her own. |
 
 To run them, you need [Node.js](https://nodejs.org). Then:
@@ -114,7 +116,9 @@ npx playwright install chromium
 npm test
 ```
 
-`npm run test:quick` skips the visitor autopilot, which is the slowest part. Results of the latest run are in `QUALITY.md`.
+`npm run test:quick` skips the visitor autopilot, the performance budgets and the other browsers. Results of the latest run are in `QUALITY.md`.
+
+The `browsers` test needs Firefox and `geckodriver`, and WebKitGTK's `WebKitWebDriver` and `MiniBrowser` (on Ubuntu: `sudo apt install webkit2gtk-driver`). If they aren't on your PATH, set `FIREFOX_BIN`, `GECKODRIVER`, `WEBKIT_DRIVER` or `MINIBROWSER` to their paths. It opens real browser windows; on a computer with no screen it starts a virtual one with Xvfb.
 
 ## Before presenting
 

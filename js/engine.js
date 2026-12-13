@@ -147,6 +147,7 @@
           this.watchFrameTime(raw);
         } catch (err) {
           // Never let one bad frame stop the game loop.
+          this.loopErrors = (this.loopErrors || 0) + 1;
           if (!this._errShown) {
             this._errShown = true;
             console.error(err);

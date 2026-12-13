@@ -7,9 +7,9 @@ Each item says how it was checked:
 - **Test** means an automated test in `tests/` checks it on every run (see the README).
 - **Code** means it was built and checked by reading the code and trying it by hand in a test browser, but no automated test covers it.
 
-Scoring: Pass = 1, Partial = ½, Not yet = 0.
+Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outside review, but every item marked Test can be checked again by anyone: run `npm test` in `tests/`.
 
-**Latest result: 96%** (53 pass, 1 partial, 2 not yet, out of 56). Automated tests: 180 checks in 6 suites, all passing (smoke 12, physics 37, systems 73, accessibility 35, practice 11, visitors 12).
+**Latest result: 97%** (53 pass, 3 partial, 0 not yet, out of 56). Automated tests: 275 checks in 8 suites, all passing (smoke 12, physics 37, systems 73, accessibility 35, practice 11, performance 63, other browsers 32, visitors 12).
 
 ## 1. Stability
 
@@ -30,11 +30,11 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0.
 | # | Item | Result | How it was checked |
 | --- | --- | --- | --- |
 | 10 | Each place loads in under 1.5 seconds | Pass | Test: `smoke` (80 to 230 ms in a software-rendered test browser) |
-| 11 | No stutter the first time you look at something new (shaders are prepared while loading) | Pass | Code |
+| 11 | No stutter the first time you look at something new (shaders are prepared while loading) | Pass | Test: `perf` walks and looks all the way around at every spot, at every place and quality level, and checks that no shader is compiled after loading. |
 | 12 | Movement math is cheap | Pass | Test: `physics` (well under 0.5 ms a frame) |
 | 13 | Automatic quality lowers the resolution when frames slow down and raises it when there's room | Pass | Test: `systems` checks the presets. Seen working in the test browser, where it dropped to 72%. |
 | 14 | Quality presets: Automatic, Low, Medium, High | Pass | Test: `systems` |
-| 15 | Holds 60 frames a second on a typical classroom laptop | Not yet | Only tested with software rendering here. Needs a check on real school computers. |
+| 15 | Holds 60 frames a second on a typical classroom laptop | Partial | Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2 to 3.4 ms of JavaScript, garbage collection 0.2 to 0.4% of the time, and the slowest frame 15 ms. The graphics load is small for built-in laptop graphics: at most 407 draw calls, 60,000 triangles and 58 MB of textures. See "Measured performance" below. Not yet timed on a real school laptop, because the test machine has no graphics chip. |
 
 ## 3. Controls
 
@@ -105,14 +105,32 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0.
 | 53 | Automated tests anyone can run with `npm test` | Pass | `tests/` |
 | 54 | Runs from a double-click, offline, with nothing to install | Pass | Code: no build step, and the 3D library is included |
 | 55 | A README that explains how to play, the settings and the tests | Pass | `README.md` |
-| 56 | Tested in Chrome, Edge, Firefox and Safari on real computers | Not yet | Only tested in headless Chromium. Try it in each browser before presenting. |
+| 56 | Tested in Chrome, Edge, Firefox and Safari on real computers | Partial | Test: `browsers` plays it in Firefox 162 and in WebKit 2.52 (the engine Safari uses), and every other test runs in Chromium (the engine of Chrome and Edge). All pass, with no script errors, and screenshots from Firefox and WebKit look the same as Chromium. Not yet tried on a real Mac, iPad or Windows PC. |
 
 ## Notes on difficulty
 
 - At University Square, neither visitor can reach her goal if you fix nothing. Each would need 12 energy and only has 10. This is on purpose. The cheapest fixes that work cost $3,175, well inside the $5,000 budget, and with them both visitors make it on their own.
 - At the zoo and the museum, every working fix together costs more than $5,000, so you have to choose who to help first. The wrap-up points this out.
 
+## Measured performance
+
+From the latest `perf` run, walking and looking all the way around at every inspection spot. "Logic" is the game's own work each frame and "submit" is handing the frame to the graphics card. Both are CPU time on the test machine, which draws with software, so a real graphics chip only makes the drawing faster.
+
+| Place | Quality | Logic ms (typical / slowest 1 in 20) | Submit ms (typical / slowest 1 in 20) | Slowest frame ms | JavaScript ms a frame | Garbage collection | Draw calls | Triangles | Textures MB | Shaders |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| University Square | Low | 0.3 / 0.8 | 1.8 / 6.4 | 14.9 | 2.86 | 0.3% | 407 | 40,760 | 33.4 | 22 |
+| Zoo | Low | 0.2 / 0.5 | 1.3 / 3.9 | 8.4 | 2.07 | 0.4% | 276 | 59,920 | 43.4 | 22 |
+| Art Museum | Low | 0.3 / 0.7 | 1.7 / 5.3 | 13.0 | 2.72 | 0.3% | 296 | 35,018 | 45.7 | 24 |
+| University Square | Medium | 0.3 / 1.0 | 2.7 / 7.4 | 13.3 | 3.27 | 0.3% | 407 | 40,760 | 33.4 | 34 |
+| Zoo | Medium | 0.2 / 1.0 | 2.4 / 7.0 | 15.1 | 3.18 | 0.2% | 276 | 59,920 | 43.4 | 34 |
+| Art Museum | Medium | 0.2 / 0.6 | 2.7 / 6.4 | 12.0 | 3.31 | 0.2% | 296 | 35,018 | 45.7 | 36 |
+| University Square | High | 0.3 / 0.8 | 2.7 / 7.2 | 11.9 | 3.22 | 0.3% | 407 | 40,760 | 45.4 | 37 |
+| Zoo | High | 0.2 / 0.5 | 2.6 / 6.3 | 7.5 | 3.14 | 0.2% | 276 | 59,920 | 55.4 | 37 |
+| Art Museum | High | 0.3 / 0.7 | 2.7 / 6.0 | 14.0 | 3.38 | 0.2% | 296 | 35,018 | 57.7 | 39 |
+
+Memory stays flat while you play: over 36 seconds of walking and turning, the page's script memory held at 13 MB and the count of shapes and textures didn't change.
+
 ## What's left
 
-1. Play it on real school computers and tablets, in each browser (items 15 and 56).
+1. Time it on a real school laptop, and open it in Safari on a Mac or iPad and in Edge on Windows (items 15 and 56).
 2. Add the missing source links (item 52). The official sites couldn't be reached from the computer this was built on, so the exact links and access dates still need to be added by hand.

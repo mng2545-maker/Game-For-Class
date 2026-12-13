@@ -6,6 +6,8 @@
   <title>Access Inspector</title>
   <meta name="description" content="A first-person accessibility inspection game built on the CHEC-M and CHEC-LV checklists.">
   <link rel="stylesheet" href="style.css">
+  <!-- Notes any script error, so the browser tests can check that none happened. -->
+  <script>window.__errors = []; addEventListener("error", (e) => window.__errors.push(String(e.message || e)));</script>
 </head>
 <body>
   <section id="game" aria-label="Game">
