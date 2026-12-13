@@ -119,6 +119,21 @@
       return null;
     }
 
+    // Bake a finished group of parts that never moves (a parked car, a bench) into the static
+    // batches, so its parts are drawn together with everything else of the same material
+    // instead of one draw call each.
+    flatten(g) {
+      g.updateMatrixWorld(true);
+      const parts = [];
+      g.traverse((c) => { if (c.isMesh) parts.push(c); });
+      for (const c of parts) {
+        const geo = c.geometry.clone();
+        geo.applyMatrix4(c.matrixWorld);
+        c.geometry.dispose();
+        this.addGeom(geo, c.material, { worldUV: false, shadow: c.castShadow });
+      }
+    }
+
     // Axis-aligned box from two corners.
     box(x0, y0, z0, x1, y1, z1, material, o = {}) {
       const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0), d = Math.abs(z1 - z0);
@@ -543,7 +558,8 @@
       }
       g.position.set(x, y, z);
       g.rotation.y = rotY;
-      this.root.add(g);
+      if (o.name) this.root.add(g); // a named bench can be moved by a fix
+      else this.flatten(g);
       const c = Math.abs(Math.cos(rotY)) > 0.5;
       const hw = c ? L / 2 : 0.3, hd = c ? 0.3 : L / 2;
       const s = this.solid(x - hw, y, z - hd, x + hw, y + 0.5, z + hd, { solidName: o.name });
@@ -587,11 +603,10 @@
       add(new THREE.BoxGeometry(0.3, 0.1, 0.04), AI.mat("#9e1b1b", { rough: 0.4 }), 0.62, 0.72, 2.26);
       g.position.set(x, y, z);
       g.rotation.y = rotY;
-      this.root.add(g);
+      this.flatten(g); // parked cars never move
       const c = Math.abs(Math.cos(rotY)) > 0.5;
       const hw = c ? 0.92 : 2.3, hd = c ? 2.3 : 0.92;
       this.solid(x - hw, y, z - hd, x + hw, y + 1.45, z + hd);
-      return g;
     }
 
     // A window set into a wall that runs along `axis`. dir: which way it faces (+1/-1).
@@ -642,6 +657,7 @@
       add(new THREE.BoxGeometry(0.12, 0.06, 0.22), AI.mat("#222", { rough: 0.6 }), 0.1, 0.03, 0.04);
       g.position.set(x, o.y || 0, z);
       g.rotation.y = rotY;
+      if (!o.name && !o.hide) return this.flatten(g); // someone who just stands there
       if (o.hide) g.visible = false;
       this.root.add(g);
       if (o.name) this.named[o.name] = g;
