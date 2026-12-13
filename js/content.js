@@ -13,8 +13,6 @@
     budget: 5000,
     startEnergy: 10,
     costNote: "Fix costs are simplified game estimates to balance the budget. They are not real quotes.",
-    aiCredit:
-      "AI credit: Claude, an AI assistant made by Anthropic, turned my design document into this game's code, built the 3D scenes and drafted the Saint Louis Zoo and Saint Louis Art Museum scenarios from the CHEC checklists. The game design, the University Square barriers and the audit findings are my own.",
     disclaimer:
       "These are real places, but the layouts, measurements and barriers in this game are made up for teaching, except the University Square barriers marked \"From my real audit.\" Nothing here is an inspection of the real buildings.",
   };

@@ -192,7 +192,6 @@
         </ul>
       </div>
       <p class="small">${esc(T.costNote)}</p>
-      <p class="small">${esc(T.aiCredit)}</p>
       <p class="small"><button data-act="sources" style="min-height:40px;font-size:0.85rem">Sources</button></p>
     `);
   }
@@ -917,8 +916,7 @@
     } else {
       body = `<div class="card"><h2>Talk about it</h2><ol>${AI.WRAP.discussion.map((q) => `<li>${esc(q)}</li>`).join("")}</ol></div>
         <div class="card"><h2>Try another place</h2><p>Each place has different barriers. A zoo path and a museum gallery test different parts of the CHEC.</p>
-        <div class="row"><button class="primary" data-act="select">Choose another place</button><button data-act="sources">Sources</button></div></div>
-        <p class="small">${esc(T.aiCredit)}</p>`;
+        <div class="row"><button class="primary" data-act="select">Choose another place</button><button data-act="sources">Sources</button></div></div>`;
     }
     showScreen(`<p class="kicker">Wrap-up · ${esc(L.name)}</p>${endNav(i)}<h1>${END_TITLES[i]}</h1>${body}
       <div class="endnav">${i ? `<button data-act="end" data-arg="${i - 1}">Back</button>` : "<span></span>"}${i < 4 ? `<button class="primary" data-act="end" data-arg="${i + 1}">Next: ${END_TITLES[i + 1]}</button>` : ""}</div>`, { solid: true });
@@ -934,7 +932,7 @@
     const back = S.phase === "wrap" ? `<button class="primary" data-act="end" data-arg="4">Back</button>` : `<button class="primary" data-act="title">Back</button>`;
     showScreen(`<h1>Sources</h1>
       ${AI.SOURCES.map((g) => `<div class="card"><h2>${esc(g.group)}</h2>${g.note ? `<p class="small">${esc(g.note)}</p>` : ""}<ul class="sources">${g.items.map(sourceItem).join("")}</ul></div>`).join("")}
-      <div class="card"><h2>About this game</h2><p>${esc(T.disclaimer)}</p><p>${esc(T.costNote)}</p><p>${esc(T.aiCredit)}</p><p class="small">3D graphics use three.js (MIT License).</p></div>
+      <div class="card"><h2>About this game</h2><p>${esc(T.disclaimer)}</p><p>${esc(T.costNote)}</p><p class="small">3D graphics use three.js (MIT License).</p></div>
       <div class="endnav"><span></span>${back}</div>`, { solid: true });
   }
 

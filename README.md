@@ -63,7 +63,7 @@ All sound is made in code. There are no sound files. You hear footsteps that cha
 | --- | --- |
 | `index.html` | The page |
 | `style.css` | Screens, panels and the heads-up display |
-| `js/content.js` | Shared words: the CHEC 101 slides, tools, visitors, wrap-up text, AI credit and sources |
+| `js/content.js` | Shared words: the CHEC 101 slides, tools, visitors, wrap-up text and sources |
 | `js/loc-practice.js` | The CHEC 101 practice room |
 | `js/loc-university.js` | University Square Apartments |
 | `js/loc-zoo.js` | Saint Louis Zoo |
@@ -80,7 +80,7 @@ All sound is made in code. There are no sound files. You hear footsteps that cha
 
 ## Change the game
 
-Each place is one file in `js/`. Every inspection spot is one block with its name, the CHEC items, the reading, whether it's a barrier, the fixes and their costs, and what Maya and Rosa do when they reach it. You can reword any text or change a cost without touching the game code. Shared words, such as the slides, wrap-up text, AI credit and sources, are in `js/content.js`.
+Each place is one file in `js/`. Every inspection spot is one block with its name, the CHEC items, the reading, whether it's a barrier, the fixes and their costs, and what Maya and Rosa do when they reach it. You can reword any text or change a cost without touching the game code. Shared words, such as the slides, wrap-up text and sources, are in `js/content.js`.
 
 ## Accessibility
 
@@ -125,7 +125,6 @@ The `browsers` test needs Firefox and `geckodriver`, and WebKitGTK's `WebKitWebD
 
 - [ ] Check it on the computers you'll present with. Open the game, go to **Settings → Test this computer**, and copy the result. Do this on a school laptop, in Safari on a Mac or iPad, and in Edge on Windows. If one says Choppy, try **Use Low graphics** and test again. The test computer that built this has no graphics chip, so these real-computer checks haven't been done yet.
 - [ ] Click each link on the Sources screen once to make sure it still opens. The links (`AI.SOURCES` in `js/content.js`) were found with a web search on December 13, 2026, because the government sites couldn't be opened from the computer this was built on. If you open them on a later day, change the "Links checked" date to that day.
-- [ ] Make sure the AI credit line matches the course AI policy (`aiCredit` in `js/content.js`).
 - [ ] The University Square elevator Braille and chime spot is based on an audit item marked "[Verify]". Confirm it, or change that spot.
 - [ ] Check that every University Square spot tagged "From my real audit" matches the audit.
 
