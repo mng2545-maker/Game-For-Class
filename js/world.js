@@ -70,6 +70,17 @@
   const tmpObj = new THREE.Object3D();
 
   class World {
+    // What a floor sounds like underfoot, from its material.
+    static surfaceOf(m) {
+      if (typeof m !== "string") return "hard";
+      if (/^(grass|mulch)$/.test(m)) return "grass";
+      if (m === "gravel") return "gravel";
+      if (/^(wood|woodDark|doorWood)$/.test(m)) return "wood";
+      if (/^carpet/.test(m)) return "soft";
+      if (/^(tileWhite|tileFloor|lobbyTile|marble)$/.test(m)) return "tile";
+      if (m === "water") return "soft";
+      return "hard";
+    }
     constructor(opts = {}) {
       this.root = new THREE.Group();
       this.solids = [];
@@ -115,7 +126,10 @@
       g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
       const mesh = this.addGeom(g, material, o);
       let solid = null;
-      if (o.solid !== false) solid = this.solid(x0, y0, z0, x1, y1, z1, o);
+      if (o.solid !== false) {
+        solid = this.solid(x0, y0, z0, x1, y1, z1, o);
+        solid.surf = o.surf || World.surfaceOf(material);
+      }
       return { mesh, solid };
     }
 
@@ -152,6 +166,7 @@
       g.computeVertexNormals();
       this.addGeom(g, material, o);
       const s = this.solid(ax0, bottom, az0, ax1, Math.max(yA, yB), az1, o);
+      s.surf = o.surf || World.surfaceOf(material);
       const len = axis === "x" ? w : d;
       s.ramp = { axis, a0: axis === "x" ? ax0 : az0, len, yA, yB };
       s.slope = Math.abs(yB - yA) / len;
@@ -333,8 +348,13 @@
         name, o, cw, pivot, solid: panelSolid, t: 0,
         isOpen: false,
         set(open, instant) {
+          const was = this.isOpen;
           this.isOpen = open;
           this.solid.on = !open;
+          if (!instant && was !== open && AI.audio) {
+            AI.audio.door(open, [o.x, o.z]);
+            if (open && o.opener) AI.audio.opener([o.x, o.z]);
+          }
           if (instant) {
             this.t = open ? 1 : 0;
             this.pivot.rotation.y = openAngle * this.t;
@@ -392,8 +412,13 @@
       const door = {
         name: o.name, o, cw, solid, t: 0, isOpen: false, timer: 0, slider: true,
         set(open, instant) {
+          const was = this.isOpen;
           this.isOpen = open;
           this.solid.on = !open;
+          if (!instant && was !== open && AI.audio) {
+            AI.audio.door(open, [o.x, o.z]);
+            if (open && o.opener) AI.audio.opener([o.x, o.z]);
+          }
           if (instant) this.t = open ? 1 : 0;
         },
       };

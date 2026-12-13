@@ -33,6 +33,7 @@
     if (d) d.set(false);
     E.teleport(P.x + dx, P.z, P.yaw, () => {
       openElevator(api, to);
+      if (AI.audio) AI.audio.chime();
       api.toast(to === 3 ? "Ding. The elevator chimes: 3rd floor." : "Ding. The elevator chimes: ground floor.", "info", 3500);
       if (to === 3) api.objDone("floor3");
       if (api.phase === "p2" && api.visitor === "rosa") api.meet("braille");
@@ -453,8 +454,9 @@
       W.box(U + 6.85, 0.9, -3.75, U + 7.95, 0.94, -0.25, "#3b3b3b", { solid: false });
       W.box(U + 7.6, 1.5, -3.7, U + 7.9, 2.3, -0.3, "#e8e4dc", { solid: false });
       W.box(U + 6.8, 0, -0.95, U + 7.9, 1.9, -0.1, "#d6d8da");
-      W.box(U + 0.3, 0, -3.6, U + 2.3, 0.45, -2.7, "#6a7b8c");
-      W.box(U + 0.3, 0.45, -3.6, U + 2.3, 0.85, -3.4, "#6a7b8c", { solid: false });
+      // sofa under the west window, clear of the bedroom doorway
+      W.box(U + 0.15, 0, -3.3, U + 0.95, 0.45, -1.5, "#6a7b8c");
+      W.box(U + 0.15, 0.45, -3.3, U + 0.35, 0.85, -1.5, "#6a7b8c", { solid: false });
       W.box(U + 3.6, 0, -2.6, U + 4.8, 0.75, -1.6, "wood");
       W.box(U + 1.2, 0.003, -2.6, U + 2.6, 0.008, -1.4, "#a85d43", { solid: false, shadow: false });
       for (const [x, z] of [[2, -2], [6, -2]]) W.fixture(U + x, 2.7, z, { type: "can", intensity: 6 });

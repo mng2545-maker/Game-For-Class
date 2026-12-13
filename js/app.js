@@ -55,20 +55,35 @@
   const ownerName = () => (S.loc ? S.loc.owner : "the owner");
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-  function toast(text, kind = "good", ms = 5200) {
+  function toast(text, kind = "good", ms = 5200, quiet = false) {
     const box = $("#toasts");
     const t = document.createElement("div");
     t.className = "toast " + kind;
     t.textContent = text;
     box.appendChild(t);
     while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => t.remove(), ms);
+    placeToasts();
+    // long messages stay up long enough to read
+    setTimeout(() => t.remove(), Math.max(ms, 2200 + text.length * 55));
+    if (!quiet && AI.audio) AI.audio.ui(kind === "good" ? "good" : kind === "warn" ? "warn" : "info");
   }
+  const sfx = (k) => AI.audio && AI.audio.ui(k);
+  // The player's key for an action (they can rebind keys in Settings).
+  const keyOf = (a) => AI.keyName(AI.settings.keys[a]);
+  const kbd = (...acts) => acts.map((a) => `<kbd>${esc(keyOf(a))}</kbd>`).join(" ");
+  // controller names, following the layout chosen in Settings
+  const padBtn = (b) => (/swapAB|both/.test(AI.settings.padLayout) ? { A: "B", B: "A" }[b] : b);
+  const padSticks = () => (/swapSticks|both/.test(AI.settings.padLayout) ? "right stick moves, left stick looks" : "left stick moves, right stick looks");
+  const withKeys = (text) => text.replace(/\{(\w+)\}/g, (m, a) => (a in AI.settings.keys ? keyOf(a) : m));
+  const in3D = () => !!E && !$("#hud").hidden && (S.phase === "practice" || S.phase === "p1" || S.phase === "p2");
 
   // ================================================================ screens
   function showScreen(html, o = {}) {
     closePanel(true);
     $("#toasts").innerHTML = ""; // messages from the 3D view don't carry over
+    $("#toasts").style.top = "";
+    $("#captions").hidden = true;
+    $("#compass").hidden = true;
     const sc = $("#screen");
     sc.className = o.solid ? "solid" : "";
     sc.innerHTML = `<div class="wrap">${html}</div>`;
@@ -85,6 +100,10 @@
   }
 
   function enter3D() {
+    const fade = $("#fade");
+    fade.classList.add("on", "instant");
+    requestAnimationFrame(() => requestAnimationFrame(() => fade.classList.remove("on", "instant")));
+    closePanel(true);
     $("#screen").hidden = true;
     $("#hud").hidden = false;
     E.attract = null;
@@ -95,9 +114,10 @@
     $("#view").focus && $("#view").focus();
   }
 
-  function openPanel(html, cls = "") {
+  function openPanel(html, cls = "", kind = "") {
     const p = $("#panel");
     p.className = cls;
+    p.dataset.kind = kind;
     p.innerHTML = html;
     p.hidden = false;
     E.paused = true;
@@ -135,7 +155,9 @@
   }
 
   function showTitle() {
+    saveRun(true);
     S.phase = null;
+    const saved = AI.loadRun();
     backdrop("university");
     showScreen(`
       <div class="title-block">
@@ -143,19 +165,22 @@
         <h1>${esc(T.title)}</h1>
         <p class="tagline">${esc(T.tagline)}</p>
         <div class="row">
-          <button class="primary" data-act="slides">Start with CHEC 101</button>
-          <button data-act="select">Skip to choosing a place</button>
+          ${saved ? `<button class="primary" data-act="continue">Continue: ${esc(AI.LOCATIONS[saved.loc].name)}, ${saved.stage === "p1" ? "inspection" : "visits"}</button>` : ""}
+          <button class="${saved ? "" : "primary"}" data-act="slides">Start with CHEC 101</button>
+          <button data-act="select">${saved ? "Choose a place" : "Skip to choosing a place"}</button>
+          <button data-act="settings">Settings</button>
         </div>
       </div>
       <div class="card" style="margin-top:2.5rem">
         <h2 style="font-size:1.1rem">How to play</h2>
         <ul class="controls">
-          <li><strong>Look:</strong> move the mouse (click the view first). No mouse: <kbd>Q</kbd> <kbd>E</kbd> turn, <kbd>R</kbd> <kbd>F</kbd> look up and down.</li>
-          <li><strong>Move:</strong> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys. Hold <kbd>Shift</kbd> to go faster.</li>
-          <li><strong>Inspect or open:</strong> point at it and click.</li>
+          <li><strong>Look:</strong> move the mouse (click the view first). No mouse: ${kbd("turnLeft", "turnRight")} turn, ${kbd("lookUp", "lookDown")} look up and down.</li>
+          <li><strong>Move:</strong> ${kbd("forward", "left", "back", "right")} or the arrow keys. Hold ${kbd("run")} to go faster.</li>
+          <li><strong>Inspect or open:</strong> point at it and click, or press <kbd>Space</kbd>.</li>
           <li><strong>Try it yourself:</strong> <kbd>1</kbd> walk, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision.</li>
-          <li><strong>Checklist:</strong> <kbd>C</kbd> shows every spot. You can jump to each one from there.</li>
-          <li><strong>Free the mouse:</strong> <kbd>Esc</kbd>.</li>
+          <li><strong>Checklist:</strong> ${kbd("checklist")} shows every spot. You can jump to each one from there.</li>
+          <li><strong>Pause and settings:</strong> <kbd>Esc</kbd>.</li>
+          <li><strong>Controller:</strong> sticks move and look, <strong>${padBtn("A")}</strong> uses things, <strong>Start</strong> pauses.</li>
         </ul>
       </div>
       <p class="small">${esc(T.costNote)}</p>
@@ -308,7 +333,8 @@
       return;
     }
     if (step.id === "done") {
-      toast("Practice done! You measured, scored and tried the space yourself.", "good");
+      toast("Practice done! You measured, scored and tried the space yourself.", "good", 5200, true);
+      sfx("success");
       setTimeout(() => {
         if (S.phase === "practice")
           openPanel(`
@@ -369,7 +395,7 @@
               <span class="name">${esc(L.name)}</span>
               <span class="where">${esc(L.where)}</span>
               <span class="blurb">${esc(L.blurb)}</span>
-              <span class="meta">${L.spots.length} spots · ${esc(L.lists)}${S.finished[id] ? ' · <span class="done">Done ✓</span>' : ""}</span>
+              <span class="meta">${L.spots.length} spots · ${esc(L.lists)}${S.finished[id] ? ' · <span class="done">Done ✓</span>' : ""}${AI.progress && AI.progress.best[id] ? ` · Best: ${AI.progress.best[id].points} of ${AI.progress.best[id].max}` : ""}</span>
             </span>
           </button>`;
         }).join("")}
@@ -391,7 +417,7 @@
           <li>Pick the right tool, then score the spot against its CHEC item: does it pass, or is it a barrier?</li>
           <li>Decide what to fix. You have <strong>${money(T.budget)}</strong>. Some fixes cost nothing.</li>
           <li>Press <kbd>2</kbd> to try any spot in a wheelchair, or <kbd>3</kbd> to see it with low vision.</li>
-          <li>Press <kbd>C</kbd> for your checklist. When every spot is done, finish the inspection there.</li>
+          <li>Press ${kbd("checklist")} for your checklist. When every spot is done, finish the inspection there.</li>
         </ul>
         <p class="small">${esc(T.costNote)}</p>
       </div>
@@ -401,6 +427,49 @@
   }
 
   // ================================================================ Phase 1
+  // ---------------------------------------------------------------- saving an unfinished run
+  let saveT = 0;
+  function saveRun(now) {
+    if (!S.loc || !["p1", "p2", "report"].includes(S.phase)) return;
+    if (!now && performance.now() - saveT < 2000) return;
+    saveT = performance.now();
+    const P = E.player;
+    AI.saveRun({
+      v: 1, loc: S.loc.id, stage: S.phase === "p1" ? "p1" : "visits", at: Date.now(),
+      insp: S.insp, fixes: S.fixes, who: S.who,
+      results: Object.fromEntries(Object.entries(S.results || {}).filter(([, r]) => r && r.done)),
+      pos: S.phase === "p1" ? { x: P.x, z: P.z, yaw: P.yaw, mode: P.mode } : null,
+    });
+  }
+
+  function continueRun() {
+    const sv = AI.loadRun();
+    if (!sv) return showTitle();
+    if (sv.stage === "p1") {
+      startP1(sv.loc);
+      S.insp = sv.insp || {};
+      S.fixes = sv.fixes || {};
+      rebuild(false);
+      if (sv.pos) {
+        E.place(sv.pos.x, sv.pos.z, sv.pos.yaw);
+        E.unstick();
+        if (AI.MODES[sv.pos.mode]) E.setMode(sv.pos.mode);
+      }
+      updateHUD();
+      $("#toasts").innerHTML = "";
+      toast(`Welcome back to ${S.loc.name}. You've inspected ${spotsOf().filter(inspected).length} of ${spotsOf().length} spots.`, "info");
+    } else {
+      S.loc = AI.LOCATIONS[sv.loc];
+      S.insp = sv.insp || {};
+      S.fixes = sv.fixes || {};
+      S.who = sv.who || {};
+      S.results = sv.results || {};
+      S.visitor = null;
+      S.phase = "report";
+      showReport();
+    }
+  }
+
   function startP1(id) {
     S.fixes = {};
     S.insp = {};
@@ -481,6 +550,7 @@
     if (st.answer) return;
     st.answer = a;
     st.correct = (a === "no") === spot.barrier;
+    sfx(st.correct ? "correct" : "wrong");
     inspectPanel(spot);
     refreshMarkers();
     updateHUD();
@@ -498,7 +568,8 @@
     else S.fixes[spot.id] = id;
     rebuildKeep();
     inspectPanel(spot);
-    if (f.works) toast(`${f.label}: done.`, "good", 3000);
+    if (f.works) toast(`${f.label}: done.`, "good", 3000, true);
+    sfx(f.cost ? "money" : "click");
     const btn = $(`#panel [data-act="fix"][data-arg="${id}"]`);
     if (btn) btn.focus();
   }
@@ -569,6 +640,8 @@
   }
 
   function showReport() {
+    S.phase = "report";
+    saveRun(true);
     const L = S.loc;
     const sc = checScores();
     const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -684,8 +757,9 @@
       <p>${esc(enc.text)}</p>
       <p class="small">Energy: ${R.energy} <span class="pips" aria-hidden="true">${pips(R.energy)}</span></p>
       <div class="opts">${enc.options.map((o, i) => `<button data-act="choose" data-arg="${i}"><span>${esc(o.label)}</span><span class="cost-e">${o.leave ? "Ends the visit" : "−" + o.cost + " energy"}</span></button>`).join("")}</div></div>`;
-    openPanel(h, "center");
+    openPanel(h, "center", "encounter");
     $("#panel").dataset.spot = spot.id;
+    sfx("encounter");
     return true;
   }
 
@@ -737,6 +811,7 @@
     if (!o || o.id !== id) return;
     if (o.need && !o.need(API)) return;
     R.obj++;
+    sfx("objective");
     if (o.done) toast(o.done, "info", 6000);
     updateHUD();
     setObjBeacon();
@@ -750,6 +825,8 @@
     R.status = status;
     R.reason = reason || null;
     S.results[S.visitor] = R;
+    saveRun(true);
+    sfx(status === "fail" ? "fail" : "success");
     const V = AI.VISITORS[S.visitor], L = S.loc.visitors[S.visitor];
     const text = status === "success" ? L.success : status === "help" ? `${L.successHelp}: ${[...new Set(R.help)].join(", ")}.` : reason;
     const next = S.visitor === "maya" ? `<button class="primary" data-act="p2intro" data-arg="rosa">Next: play as Rosa</button>` : `<button class="primary" data-act="end" data-arg="0">See the wrap-up</button>`;
@@ -773,7 +850,9 @@
   function showEnd(i) {
     S.end = i;
     S.phase = "wrap";
+    AI.clearRun();
     S.finished[S.loc.id] = true;
+    if (i === 0 && AI.recordResult) AI.recordResult(S.loc.id, points(), spotsOf().length * 20);
     const L = S.loc, R = S.results;
     const bars = spotsOf().filter((s) => s.barrier);
     let body = "";
@@ -853,38 +932,347 @@
     if (S.phase === "practice") {
       const step = S.loc.steps[S.practice.step];
       info = `<div class="loc">CHEC 101: Practice room</div><div>Step ${Math.min(S.practice.step + 1, S.loc.steps.length - 1)} of ${S.loc.steps.length - 1}</div>`;
-      goals = `<strong>${esc(step.text)}</strong>`;
-      buttons = `<button data-act="checklist">Checklist (C)</button><button data-act="select">Skip practice</button>`;
+      goals = `<strong>${esc(withKeys(step.text))}</strong>`;
+      buttons = `<button data-act="checklist">Checklist (${esc(keyOf("checklist"))})</button><button data-act="select">Skip practice</button>`;
     } else if (S.phase === "p1") {
       const n = spotsOf().filter(inspected).length;
       info = `<div class="loc">${esc(S.loc.name)}</div><div>Phase 1: Inspection</div><div class="money">${money(budgetLeft())} left</div><div>Inspected ${n} of ${spotsOf().length}</div>`;
-      buttons = `<button data-act="checklist" class="${n === spotsOf().length ? "primary" : ""}">${n === spotsOf().length ? "Finish (C)" : "Checklist (C)"}</button><button data-act="help">Help (H)</button>`;
+      buttons = `<button data-act="checklist" class="${n === spotsOf().length ? "primary" : ""}">${n === spotsOf().length ? "Finish" : "Checklist"} (${esc(keyOf("checklist"))})</button><button data-act="help">Help (${esc(keyOf("help"))})</button>`;
     } else if (S.phase === "p2") {
       const V = AI.VISITORS[S.visitor], R = S.run;
       info = `<div class="loc">${esc(S.loc.name)}</div><div>Playing as ${esc(V.name)}</div><div>Energy <span class="pips">${pips(R.energy)}</span> ${R.energy}</div>`;
       const objs = S.loc.visitors[S.visitor].objectives;
       goals = `<strong>Goal</strong><ol>${objs.map((o, i) => `<li class="${i < R.obj ? "done" : i === R.obj ? "now" : "later"}">${esc(o.text)}</li>`).join("")}</ol>`;
-      buttons = `<button data-act="help">Help (H)</button><button data-act="giveup">Go home</button>`;
+      buttons = `<button data-act="help">Help (${esc(keyOf("help"))})</button><button data-act="giveup">Go home</button>`;
     }
     $("#hud-info").innerHTML = info;
     $("#hud-goals").innerHTML = goals;
-    $("#hud-buttons").innerHTML = buttons;
+    $("#hud-buttons").innerHTML = buttons + `<button data-act="pause">Menu (Esc)</button>`;
+    // In practice and Phase 1 the mode chips are buttons too (for mouse and touch).
     const modes = S.phase === "p2" ? [P.mode] : ["walk", "chair", "lowvision"];
-    $("#hud-mode").innerHTML = `<div class="chips">${modes.map((m, i) => `<span class="chip ${P.mode === m ? "on" : ""}">${S.phase === "p2" ? "" : i + 1 + " "}${AI.MODES[m].label}</span>`).join("")}</div>`;
-    $("#hint").textContent = E.locked || E.paused ? "" : E.lockAvailable === false ? "Drag in the view to look around." : "Click the view to look around. Esc frees the mouse.";
+    $("#hud-mode").innerHTML = S.phase === "p2"
+      ? `<div class="chips"><span class="chip on">${AI.MODES[P.mode].label}</span></div>`
+      : `<div class="chips" role="group" aria-label="Mode">${modes.map((m, i) => `<button type="button" class="chip ${P.mode === m ? "on" : ""}" data-act="mode" data-arg="${m}" aria-pressed="${P.mode === m}">${i + 1} ${AI.MODES[m].label}</button>`).join("")}</div>`;
+    $("#hint").textContent = E.locked || E.paused || E.lastInput === "pad" ? "" : E.lastInput === "touch" ? "Left side: drag to move. Right side: drag to look. Tap things to use them." : E.lockAvailable === false ? "Drag in the view to look around." : "Click the view to look around. Esc pauses.";
+    placeCompass();
+    saveRun();
   }
 
   function helpPanel() {
     openPanel(`<h2 id="panel-title">Controls</h2>
       <ul class="controls">
-        <li><strong>Look:</strong> mouse. Or <kbd>Q</kbd> <kbd>E</kbd> to turn and <kbd>R</kbd> <kbd>F</kbd> to look up and down.</li>
-        <li><strong>Move:</strong> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys. <kbd>Shift</kbd> goes faster.</li>
+        <li><strong>Look:</strong> mouse. Or ${kbd("turnLeft", "turnRight")} to turn and ${kbd("lookUp", "lookDown")} to look up and down.</li>
+        <li><strong>Move:</strong> ${kbd("forward", "left", "back", "right")} or arrow keys. ${kbd("run")} goes faster.</li>
         <li><strong>Inspect, open doors, press buttons:</strong> point the crosshair at it and click, or press <kbd>Space</kbd> or <kbd>Enter</kbd>.</li>
-        ${S.phase === "p2" ? "" : "<li><strong>Modes:</strong> <kbd>1</kbd> walk, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision.</li><li><strong>Checklist:</strong> <kbd>C</kbd>. Use \"Go there\" to jump to any spot.</li>"}
-        <li><strong>Free the mouse:</strong> <kbd>Esc</kbd>.</li>
+        ${S.phase === "p2" ? "" : `<li><strong>Modes:</strong> <kbd>1</kbd> walk, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision.</li><li><strong>Checklist:</strong> ${kbd("checklist")}. Use "Go there" to jump to any spot.</li>`}
+        <li><strong>Pause, settings, free the mouse:</strong> <kbd>Esc</kbd>.</li>
+        <li><strong>Controller:</strong> ${padSticks()}, <strong>${padBtn("A")}</strong> uses things, <strong>${padBtn("B")}</strong> goes back, <strong>Start</strong> pauses${S.phase === "p2" ? "" : ", <strong>Y</strong> checklist, <strong>LB</strong> / <strong>RB</strong> change mode"}.</li>
       </ul>
       <p class="small">${esc(T.disclaimer)}</p>
-      <div class="panel-foot"><button data-act="title">Quit to title</button><button class="primary" data-act="closePanel">Back to the game</button></div>`, "center");
+      <div class="panel-foot"><button data-act="pause">Back</button><button class="primary" data-act="closePanel">Back to the game</button></div>`, "center", "help");
+  }
+
+
+  // ================================================================ pause menu
+  function pauseMenu() {
+    if (!in3D()) return;
+    const phaseName = { practice: "the practice room", p1: "this inspection", p2: `${AI.VISITORS[S.visitor] ? AI.VISITORS[S.visitor].name + "'s visit" : "this visit"}` }[S.phase];
+    S.pauseAt = performance.now();
+    openPanel(`<h2 id="panel-title">Paused</h2>
+      <div class="menu">
+        <button class="primary" data-act="closePanel">Resume</button>
+        ${S.phase !== "p2" ? '<button data-act="checklist">Checklist</button>' : ""}
+        <button data-act="settings">Settings</button>
+        <button data-act="help">Controls</button>
+        <button data-act="unstuck">Stuck? Go back to the start point</button>
+        <button data-act="restart">Restart ${esc(phaseName)}</button>
+        <button data-act="quit">Quit to the title screen</button>
+      </div>
+      <p class="small">${S.phase === "practice" ? "The practice room isn't saved." : "Your progress saves on this computer as you play."}</p>`, "center", "pause");
+    sfx("open");
+  }
+
+  function confirmRestart() {
+    openPanel(`<h2 id="panel-title">Start over?</h2>
+      <p>${S.phase === "p1" ? "Your inspection notes and fixes for this place will be cleared." : S.phase === "p2" ? "This visit starts again from the beginning, with full energy." : "The practice room starts again from step 1."}</p>
+      <div class="panel-foot"><button data-act="pause">Cancel</button><button class="primary" data-act="restartYes">Start over</button></div>`, "center", "confirm");
+  }
+
+  function confirmQuit() {
+    const lose = S.phase === "practice" ? "You can come back to the practice room any time." : S.phase === "p1" ? "Your inspection so far is saved on this computer. Choose Continue on the title screen to pick up where you left off." : "Your inspection and the visits you finished are saved. A visit you're in the middle of starts over.";
+    openPanel(`<h2 id="panel-title">Quit to the title screen?</h2>
+      <p>${lose}</p>
+      <div class="panel-foot"><button data-act="pause">Cancel</button><button class="primary" data-act="title">Quit</button></div>`, "center", "confirm");
+  }
+
+  function restartPhase() {
+    if (S.phase === "practice") startPractice();
+    else if (S.phase === "p1") startP1(S.loc.id);
+    else if (S.phase === "p2") startP2(S.visitor);
+  }
+
+  function goToStart() {
+    const st = S.phase === "p2" ? S.loc.start[S.visitor] : S.loc.start.inspector;
+    closePanel(true);
+    E.teleport(st.x, st.z, st.yaw, () => E.unstick());
+    E.paused = false;
+    E.requestLock();
+    updateHUD();
+    toast("Back at the start point.", "info", 3000);
+  }
+
+  // ================================================================ settings
+  const QUALITY_LABEL = { auto: "Automatic (keeps it smooth)", low: "Low (fastest)", medium: "Medium", high: "High (best looking)" };
+  function settingsHTML(fromPause) {
+    const st = AI.settings;
+    const range = (k, label, min, max, step, fmt) => `<div class="set-row"><label for="set-${k}">${label}</label>
+      <input type="range" id="set-${k}" data-setting="${k}" min="${min}" max="${max}" step="${step}" value="${st[k]}" aria-valuetext="${fmt(st[k])}">
+      <output for="set-${k}" id="out-${k}">${fmt(st[k])}</output></div>`;
+    const check = (k, label, hint) => `<div class="set-row check"><input type="checkbox" id="set-${k}" data-setting="${k}" ${st[k] ? "checked" : ""}>
+      <label for="set-${k}">${label}${hint ? `<small>${hint}</small>` : ""}</label></div>`;
+    const select = (k, label, opts) => `<div class="set-row"><label for="set-${k}">${label}</label>
+      <select id="set-${k}" data-setting="${k}">${Object.entries(opts).map(([v, l]) => `<option value="${v}" ${st[k] === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
+    const pct = (v) => Math.round(v * 100) + "%";
+    return `<h2 id="panel-title">Settings</h2>
+      <p class="sub">Changes save automatically on this computer.</p>
+      <h3>Controls</h3>
+      ${range("sensitivity", "Look speed", 0.3, 2.5, 0.1, (v) => (+v).toFixed(1) + "×")}
+      ${check("invertY", "Invert looking up and down")}
+      ${select("padLayout", "Controller layout", { standard: "Standard", swapAB: "Swap A and B", swapSticks: "Swap the sticks (left-handed)", both: "Swap A and B, and the sticks" })}
+      <h3>Display</h3>
+      ${select("quality", "Graphics quality", QUALITY_LABEL)}
+      ${range("fov", "Field of view", 55, 100, 5, (v) => v + "°")}
+      ${select("textSize", "Text size", { normal: "Normal", large: "Large", larger: "Larger" })}
+      ${check("showFps", "Show frame rate")}
+      <h3>Motion</h3>
+      ${check("headBob", "Head bob while moving")}
+      ${check("reduceMotion", "Reduce motion", "Turns off bobbing, pulsing markers and long fades.")}
+      <h3>Sound</h3>
+      ${range("master", "Main volume", 0, 1, 0.05, pct)}
+      ${range("sfx", "Effects", 0, 1, 0.05, pct)}
+      ${range("ambience", "Background sound", 0, 1, 0.05, pct)}
+      ${check("captions", "Captions for sounds", "Shows what you hear, like [Door opens].")}
+      <h3>Keys</h3>
+      <p class="small">Choose a button, then press the key you want. <kbd>Esc</kbd> cancels. The arrow keys always move too.</p>
+      <div class="keys-grid">${AI.KEY_ACTIONS.map(([a, label]) => `<div class="set-row key"><span id="keylbl-${a}">${esc(label)}</span><button type="button" class="keybtn" data-act="rebind" data-arg="${a}" aria-labelledby="keylbl-${a} keyval-${a}"><span id="keyval-${a}">${esc(AI.keyName(st.keys[a]))}</span></button></div>`).join("")}</div>
+      <p class="small" id="key-msg" role="status" aria-live="polite"></p>
+      <div class="panel-foot"><button data-act="resetSettings">Reset to defaults</button><button class="primary" data-act="${fromPause ? "pause" : "settingsBack"}">${fromPause ? "Back" : "Done"}</button></div>`;
+  }
+
+  // Wait for the next key press and give it to an action.
+  function rebind(action) {
+    const btn = document.querySelector(`[data-act="rebind"][data-arg="${action}"]`);
+    const msg = $("#key-msg");
+    if (!btn) return;
+    document.querySelectorAll(".keybtn.listening").forEach((b) => b.classList.remove("listening"));
+    btn.classList.add("listening");
+    btn.querySelector("span").textContent = "Press a key…";
+    S.rebinding = action;
+    const label = (a) => (AI.KEY_ACTIONS.find((x) => x[0] === a) || [a, a])[1];
+    const done = (text) => {
+      removeEventListener("keydown", onKeyCapture, true);
+      S.rebinding = null;
+      btn.classList.remove("listening");
+      for (const [a] of AI.KEY_ACTIONS) { const el = document.getElementById("keyval-" + a); if (el) el.textContent = AI.keyName(AI.settings.keys[a]); }
+      if (msg && text) msg.textContent = text;
+      btn.focus();
+    };
+    function onKeyCapture(e) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.code === "Escape") return done("No change.");
+      if (AI.RESERVED_KEYS.includes(e.code)) return done(`${AI.keyName(e.code)} is already used by the game. Pick another key.`);
+      const r = AI.bindKey(action, e.code);
+      if (!r) return done("That key can't be used. Pick another key.");
+      done(typeof r === "string" ? `${label(action)} is now ${AI.keyName(e.code)}. ${label(r)} moved to ${AI.keyName(AI.settings.keys[r])}.` : `${label(action)} is now ${AI.keyName(e.code)}.`);
+      updateHUD();
+    }
+    addEventListener("keydown", onKeyCapture, true);
+  }
+
+  function showSettings() {
+    if (in3D()) {
+      openPanel(settingsHTML(true), "center", "settings");
+    } else {
+      S.settingsReturn = S.settingsReturn || "title";
+      showScreen(`<div class="card settings-card">${settingsHTML(false)}</div>`, { solid: true });
+    }
+  }
+
+  function applyPageSettings() {
+    const st = AI.settings;
+    document.documentElement.style.fontSize = { normal: "20px", large: "23px", larger: "26px" }[st.textSize] || "20px";
+    document.body.classList.toggle("reduce-motion", !!st.reduceMotion);
+    placeCompass();
+  }
+
+  document.addEventListener("input", onSettingInput);
+  document.addEventListener("change", onSettingInput);
+  function onSettingInput(e) {
+    const el = e.target.closest && e.target.closest("[data-setting]");
+    if (!el) return;
+    const k = el.dataset.setting, def = AI.SETTINGS_DEFAULTS[k];
+    const v = el.type === "checkbox" ? el.checked : typeof def === "number" ? +el.value : el.value;
+    if (AI.settings[k] === v) return;
+    AI.setSetting(k, v);
+    // the reduce-motion switch also turns head bob off, as most people expect
+    if (k === "reduceMotion" && v && AI.settings.headBob) {
+      AI.setSetting("headBob", false);
+      const hb = $("#set-headBob");
+      if (hb) hb.checked = false;
+    }
+    const out = $("#out-" + k);
+    if (out) {
+      const txt = k === "sensitivity" ? v.toFixed(1) + "×" : k === "fov" ? v + "°" : Math.round(v * 100) + "%";
+      out.textContent = txt;
+      el.setAttribute("aria-valuetext", txt);
+    }
+    if (k === "sfx" || k === "master") sfx("click");
+  }
+
+  // ================================================================ captions and the goal compass
+  const capSeen = {};
+  let capTimer = null;
+  function showCaption(text, key) {
+    if (!AI.settings.captions || !in3D()) return;
+    const now = performance.now();
+    if (capSeen[key] && now - capSeen[key] < 2500 && $("#captions").textContent === text) return;
+    capSeen[key] = now;
+    const el = $("#captions");
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(capTimer);
+    capTimer = setTimeout(() => (el.hidden = true), 3000);
+  }
+
+  let lastCompass = "", lastCompassLabel = null;
+  function updateCompass() {
+    const el = $("#compass");
+    let b = E.beaconPos, label = "";
+    if (!b && S.phase === "p1") {
+      // Phase 1: point at the nearest place not yet inspected.
+      let best = Infinity;
+      for (const s of spotsOf()) {
+        if (inspected(s)) continue;
+        const d = Math.hypot(s.pos[0] - E.player.x, s.pos[2] - E.player.z);
+        if (d < best) { best = d; b = [s.pos[0], s.pos[2]]; }
+      }
+      label = "Nearest ? ";
+    }
+    if (!b || !in3D() || E.paused) {
+      if (!el.hidden) el.hidden = true;
+      return;
+    }
+    const P = E.player;
+    const dx = b[0] - P.x, dz = b[1] - P.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1.2) {
+      if (!el.hidden) el.hidden = true;
+      return;
+    }
+    const fwd = -Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz;
+    const right = Math.cos(P.yaw) * dx - Math.sin(P.yaw) * dz;
+    const ang = Math.round((Math.atan2(right, fwd) * 180) / Math.PI / 3) * 3;
+    const ft = Math.max(1, Math.round((d * 3.281) / 5) * 5);
+    const key = ang + "|" + ft + label;
+    if (el.hidden) {
+      el.hidden = false;
+      lastCompass = "";
+      lastCompassLabel = null;
+    }
+    if (key === lastCompass) return;
+    lastCompass = key;
+    el.querySelector(".arrow").style.transform = `rotate(${ang}deg)`;
+    el.querySelector(".dist").textContent = `${label}${ft} ft`;
+    if (label !== lastCompassLabel) {
+      lastCompassLabel = label;
+      placeCompass();
+    }
+  }
+
+  // Sit in the gap between the two top boxes; if it doesn't fit, tuck it under the right one.
+  function placeCompass() {
+    const el = $("#compass");
+    if (el.hidden) return placeToasts();
+    const a = $("#hud-info").getBoundingClientRect(), b = $("#hud-mode").getBoundingClientRect();
+    const w = Math.max(el.offsetWidth, 220), mid = innerWidth / 2;
+    el.classList.toggle("tucked", !(mid - w / 2 > a.right + 12 && mid + w / 2 < b.left - 12));
+    el.style.top = el.classList.contains("tucked") ? Math.round(b.bottom + 10) + "px" : "";
+    placeToasts();
+  }
+  // Messages go just under the top row of the HUD, so they never cover it.
+  function placeToasts() {
+    const t = $("#toasts");
+    if ($("#hud").hidden) {
+      t.style.top = "";
+      return;
+    }
+    let y = Math.max($("#hud-info").getBoundingClientRect().bottom, $("#hud-mode").getBoundingClientRect().bottom);
+    const c = $("#compass");
+    if (!c.hidden) y = Math.max(y, c.getBoundingClientRect().bottom);
+    t.style.top = Math.round(y + 10) + "px";
+  }
+  addEventListener("resize", placeCompass);
+
+  // ================================================================ controller in menus
+  function padMenu(btn) {
+    document.body.classList.add("pad-nav");
+    const panelOpen = !$("#panel").hidden;
+    const box = panelOpen ? $("#panel") : !$("#screen").hidden ? $("#screen") : null;
+    if (btn === "start") {
+      if (panelOpen && ["pause", "settings", "help"].includes($("#panel").dataset.kind)) return closePanel();
+      if (!panelOpen && in3D()) return pauseMenu();
+      return;
+    }
+    if (!box) {
+      if (in3D() && !panelOpen) {
+        if (btn === "y") onKey({ code: AI.settings.keys.checklist });
+        if (btn === "x") onKey({ code: AI.settings.keys.help });
+        if (btn === "lb" || btn === "rb") {
+          const order = ["walk", "chair", "lowvision"];
+          const i = order.indexOf(E.player.mode);
+          const n = order[(i + (btn === "rb" ? 1 : 2)) % 3];
+          onKey({ code: "Digit" + (order.indexOf(n) + 1) });
+        }
+      }
+      return;
+    }
+    const items = [...box.querySelectorAll("button, input, select, textarea, a[href]")].filter((el) => el.offsetParent !== null && el.getAttribute("aria-disabled") !== "true" && !el.disabled);
+    const cur = document.activeElement;
+    const i = items.indexOf(cur);
+    if ((btn === "left" || btn === "right") && cur && cur.type === "range") {
+      const step = +cur.step || 0.1;
+      cur.value = Math.min(+cur.max, Math.max(+cur.min, +cur.value + (btn === "right" ? step : -step)));
+      cur.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
+    if (btn === "prev" || btn === "next" || btn === "left" || btn === "right") {
+      if (!items.length) return;
+      const dir = btn === "prev" || btn === "left" ? -1 : 1;
+      const n = items[(i < 0 ? (dir > 0 ? 0 : items.length - 1) : (i + dir + items.length) % items.length)];
+      n.focus();
+      n.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (btn === "a") {
+      if (cur && box.contains(cur) && cur !== box) cur.click();
+      else if (items[0]) items[0].focus();
+      return;
+    }
+    if (btn === "b") goBack();
+  }
+
+  // Esc / B: one step back, never past a choice the game needs.
+  function goBack() {
+    const p = $("#panel");
+    if (!p.hidden) {
+      const kind = p.dataset.kind;
+      if (kind === "settings" || kind === "help" || kind === "confirm") return in3D() ? pauseMenu() : closePanel();
+      if (p.querySelector('[data-act="choose"]') || p.querySelector('[data-act="p2intro"],[data-act="end"]')) return;
+      return closePanel();
+    }
+    if (in3D()) return pauseMenu();
+    if (!$("#screen").hidden && $("#screen .settings-card")) return ACTS.settingsBack();
   }
 
   // ================================================================ events
@@ -917,6 +1305,7 @@
       if (d.o.onOpen && d.isOpen) d.o.onOpen(API);
       return;
     }
+    if (t.type === "button" && AI.audio) AI.audio.button(t.x0 != null ? [(t.x0 + t.x1) / 2, (t.z0 + t.z1) / 2] : null);
     if (t.act) t.act(API);
     if (t.obj) objDone(t.obj);
   }
@@ -956,8 +1345,8 @@
       }
     }
     if (S.phase === "p2" && /^Digit[123]$/.test(c)) toast(`You're playing as ${AI.VISITORS[S.visitor].name}. The inspector modes are off in Phase 2.`, "info", 3000);
-    if (c === "KeyC" && (S.phase === "p1" || S.phase === "practice")) checklistPanel();
-    if (c === "KeyH") helpPanel();
+    if (c === AI.settings.keys.checklist && (S.phase === "p1" || S.phase === "practice")) checklistPanel();
+    if (c === AI.settings.keys.help) helpPanel();
   }
 
   let lastYaw = null;
@@ -972,6 +1361,8 @@
 
   const ACTS = {
     title: () => showTitle(),
+    continue: () => continueRun(),
+    mode: (m) => { onKey({ code: "Digit" + (["walk", "chair", "lowvision"].indexOf(m) + 1) }); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); },
     slides: () => { S.slide = 0; showSlide(); },
     slideNext: () => { if (S.slide < AI.SLIDES.length - 1) { S.slide++; showSlide(); } else startPractice(); },
     slideBack: () => { if (S.slide) { S.slide--; showSlide(); } else showTitle(); },
@@ -998,6 +1389,15 @@
     who: (arg) => { const [id, v] = arg.split("|"); S.who[id] = v; const y = $("#screen").scrollTop; showEnd(3); $("#screen").scrollTop = y; const b = $(`[data-act="who"][data-arg="${arg}"]`); if (b) b.focus({ preventScroll: true }); },
     sources: () => showSources(),
     help: () => helpPanel(),
+    pause: () => pauseMenu(),
+    settings: () => { if (!in3D()) S.settingsReturn = !$("#screen").hidden && S.phase === "wrap" ? "wrap" : S.phase === null && $("#screen .places") ? "select" : "title"; showSettings(); },
+    settingsBack: () => { const r = S.settingsReturn || "title"; S.settingsReturn = null; if (r === "wrap") showEnd(S.end); else if (r === "select") showSelect(); else showTitle(); },
+    resetSettings: () => { AI.resetSettings(); showSettings(); },
+    unstuck: () => goToStart(),
+    restart: () => confirmRestart(),
+    quit: () => confirmQuit(),
+    rebind: (a) => rebind(a),
+    restartYes: () => restartPhase(),
   };
 
   document.addEventListener("click", (e) => {
@@ -1006,30 +1406,78 @@
     const fn = ACTS[el.dataset.act];
     if (fn) {
       e.preventDefault();
+      sfx("click");
       fn(el.dataset.arg, el);
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !$("#panel").hidden && S.phase && S.phase !== "wrap") {
-      const p = $("#panel");
-      // Encounters and results need a choice; other panels close.
-      if (!p.querySelector('[data-act="choose"]') && !p.querySelector('[data-act="p2intro"],[data-act="end"]')) closePanel();
-    }
+    if (e.key !== "Escape") return;
+    // the same Esc press that freed the mouse already opened the pause menu
+    if (S.pauseAt && performance.now() - S.pauseAt < 350) return;
+    goBack();
   });
+  document.addEventListener("mousemove", () => document.body.classList.remove("pad-nav"), { passive: true });
+  // Leaving the tab pauses the game.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) saveRun(true);
+    if (document.hidden && in3D() && $("#panel").hidden) pauseMenu();
+  });
+  addEventListener("pagehide", () => saveRun(true));
 
   // ================================================================ start
+  // Shown when the browser can't start 3D graphics.
+  function noGraphics(err) {
+    console.error(err);
+    const sc = $("#screen");
+    sc.className = "solid";
+    sc.hidden = false;
+    sc.innerHTML = `<div class="wrap"><div class="card"><h1 tabindex="-1">3D graphics couldn't start</h1>
+      <p>This game needs WebGL, which lets a web page draw 3D scenes. Your browser or computer turned it off or doesn't support it.</p>
+      <ul><li>Try an up-to-date Chrome, Edge, Firefox or Safari.</li>
+      <li>In your browser's settings, turn on <strong>hardware acceleration</strong> (sometimes called "Use graphics acceleration when available"), then restart the browser.</li>
+      <li>On a school computer, the IT department may have turned it off.</li></ul></div></div>`;
+    $("#loading").hidden = true;
+    sc.querySelector("h1").focus();
+  }
+
   function init() {
-    E = new AI.Engine($("#view"));
+    applyPageSettings();
+    AI.onSetting(() => applyPageSettings());
+    try {
+      E = new AI.Engine($("#view"));
+    } catch (err) {
+      return noGraphics(err);
+    }
     AI.engine = E;
+    E.on("pad", padMenu);
+    E.on("frame", () => {
+      updateCompass();
+      if (S.phase === "p1" && !E.paused) saveRun();
+    });
+    if (AI.audio) AI.audio.onCaption(showCaption);
+    E.on("contextlost", () => {
+      const l = $("#loading");
+      l.textContent = "The graphics card reset. Getting things back…";
+      l.hidden = false;
+    });
+    E.on("contextrestored", () => {
+      if (S.loc && (S.phase === "p1" || S.phase === "p2" || S.phase === "practice")) rebuildKeep();
+      $("#loading").hidden = true;
+    });
+    S.finished = AI.progress ? AI.progress.finished : {};
     E.on("click", onClick);
     E.on("hover", onHover);
     E.on("zone", onZone);
     E.on("key", onKey);
     E.on("message", (text, key) => {
-      toast(text, "warn", 4500);
+      toast(text, "warn", 4500, true);
       practiceCheck("message", key);
     });
-    E.on("lock", () => updateHUD());
+    E.on("lock", (locked, released) => {
+      updateHUD();
+      // Esc frees the mouse: open the pause menu, like most games
+      if (released && in3D() && $("#panel").hidden && !E.paused) pauseMenu();
+    });
     E.on("mode", (m) => {
       updateHUD();
       practiceCheck("mode", m);
@@ -1039,7 +1487,7 @@
   }
 
   // Test hooks for automated playtests.
-  AI.debug = { S, ACTS, meet, objDone, spotById, inspectPanel, points, spent, isFixed, startP1, startP2, showReport, showEnd, chooseFix, answer, chooseTool, onClick };
+  AI.debug = { S, ACTS, meet, objDone, spotById, inspectPanel, points, spent, isFixed, startP1, startP2, showReport, showEnd, chooseFix, answer, chooseTool, onClick, toast };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

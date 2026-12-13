@@ -1,0 +1,13 @@
+{
+  "name": "access-inspector-tests",
+  "private": true,
+  "description": "Automated tests for the Access Inspector game. They drive the real game in headless Chromium.",
+  "scripts": {
+    "test": "node run.js",
+    "test:quick": "node run.js smoke physics systems a11y practice"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.0",
+    "playwright": "^1.49.0"
+  }
+}

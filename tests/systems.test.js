@@ -1,0 +1,328 @@
+// Settings, saving, pause menu, captions, sounds, compass, HUD layout, highlight,
+// controller, graphics reset recovery, quality presets and the no-WebGL fallback.
+const { launch, openGame, suite, sleep } = require("./lib");
+
+(async () => {
+  const T = suite("systems");
+  const browser = await launch();
+  const { page, errors } = await openGame(browser);
+  const ev = (fn, arg) => page.evaluate(fn, arg);
+  // wait (up to 10 s) for something to become true in the page
+  const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 10000 }).catch(() => {});
+  const panel = () => ev(() => { const p = document.querySelector("#panel"); return p.hidden ? null : p.dataset.kind || "panel"; });
+
+  // ---------------------------------------------------------------- settings and saving
+  T.check("title screen has a Settings button", await ev(() => !!document.querySelector('#screen [data-act="settings"]')));
+  await ev(() => document.querySelector('#screen [data-act="settings"]').click());
+  T.check("settings screen opens from the title", await ev(() => !!document.querySelector("#screen .settings-card")));
+  await ev(() => {
+    const fire = (id, v, type) => { const el = document.querySelector(id); if (el.type === "checkbox") el.checked = v; else el.value = v; el.dispatchEvent(new Event(type, { bubbles: true })); };
+    fire("#set-sensitivity", "1.6", "input");
+    fire("#set-textSize", "large", "change");
+    fire("#set-invertY", true, "change");
+    fire("#set-fov", "80", "input");
+  });
+  T.check("slider shows its value", (await ev(() => document.querySelector("#out-sensitivity").textContent)) === "1.6×");
+  T.check("text size applies right away", (await ev(() => getComputedStyle(document.documentElement).fontSize)) === "23px");
+  await page.reload();
+  await page.waitForFunction(() => window.AI && AI.engine);
+  const kept = await ev(() => ({ s: AI.settings.sensitivity, t: AI.settings.textSize, inv: AI.settings.invertY, fov: AI.engine.camera.fov, fs: getComputedStyle(document.documentElement).fontSize }));
+  T.check("settings are saved across a reload", kept.s === 1.6 && kept.t === "large" && kept.inv === true && kept.fov === 80 && kept.fs === "23px", kept);
+  await ev(() => AI.resetSettings());
+  T.check("reset restores defaults", await ev(() => AI.settings.sensitivity === 1 && AI.settings.fov === 70 && AI.engine.camera.fov === 70));
+
+  // ---------------------------------------------------------------- phase 1 HUD
+  await page.mouse.click(5, 5); // a user gesture, so audio can start
+  await ev(() => AI.debug.startP1("museum"));
+  await sleep(1500);
+  T.check("audio starts after a click", await ev(() => AI.audio.ready));
+  const comp = await ev(() => ({ hidden: document.querySelector("#compass").hidden, text: document.querySelector("#compass").textContent }));
+  T.check("compass points to the nearest uninspected spot", !comp.hidden && /Nearest \? \d+ ft/.test(comp.text), comp);
+  for (const [w, h, ts] of [[1280, 720, "normal"], [900, 600, "normal"], [1100, 680, "larger"]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await ev((ts) => { AI.setSetting("textSize", ts); AI.debug.toast("A test message that is long enough to wrap onto a second line, just to be sure.", "info"); }, ts);
+    await sleep(400);
+    const ov = await ev(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect();
+      const hit = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+      const boxes = { info: r("#hud-info"), mode: r("#hud-mode"), compass: r("#compass"), toasts: r("#toasts") };
+      const names = Object.keys(boxes), bad = [];
+      for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) if (boxes[names[i]].width && boxes[names[j]].width && hit(boxes[names[i]], boxes[names[j]])) bad.push(names[i] + "/" + names[j]);
+      return bad;
+    });
+    T.check(`HUD boxes don't overlap at ${w}×${h}, ${ts} text`, ov.length === 0, ov.join(", ") || undefined);
+  }
+  await ev(() => AI.setSetting("textSize", "normal"));
+  await page.setViewportSize({ width: 1100, height: 680 });
+
+  // hover highlight on a plain door (one with no inspection marker on it)
+  await ev(() => { AI.debug.startP1("zoo"); const E = AI.engine; E.place(-24.9, -38.5, Math.PI / 2); E.player.pitch = -0.05; });
+  await until(() => AI.engine.hl.visible);
+  const hov = await ev(() => ({ id: AI.engine.hover && AI.engine.hover.id, type: AI.engine.hover && AI.engine.hover.type, vis: AI.engine.hl.visible }));
+  T.check("hovering a door outlines it", hov.vis && hov.type === "door", hov);
+  await ev(() => AI.debug.startP1("museum"));
+  await sleep(300);
+
+  // ---------------------------------------------------------------- pause menu
+  await ev(() => AI.debug.ACTS.pause());
+  await sleep(250);
+  const items = await ev(() => [...document.querySelectorAll("#panel button")].map((b) => b.textContent.trim()));
+  T.check("pause menu has resume, settings, controls, unstuck, restart, quit", ["Resume", "Settings", "Controls", "Stuck? Go back to the start point", "Restart this inspection", "Quit to the title screen"].every((x) => items.includes(x)), items);
+  T.check("game is paused under the menu", await ev(() => AI.engine.paused));
+  await ev(() => document.querySelector('#panel [data-act="settings"]').click());
+  await sleep(200);
+  T.check("settings open from the pause menu", (await panel()) === "settings");
+  await page.keyboard.press("Escape");
+  await sleep(450);
+  T.check("Esc goes back from settings to the pause menu", (await panel()) === "pause");
+  await page.keyboard.press("Escape");
+  await sleep(450);
+  T.check("Esc again resumes", (await panel()) === null);
+
+  // unstuck and restart
+  const st = await ev(() => { const s = AI.debug.S.loc.start.inspector; AI.engine.place(s.x + 6, s.z - 6, 1); AI.debug.ACTS.pause(); document.querySelector('#panel [data-act="unstuck"]').click(); return s; });
+  await until((s) => Math.hypot(AI.engine.player.x - s.x, AI.engine.player.z - s.z) < 0.5, st);
+  const back = await ev(() => ({ x: AI.engine.player.x, z: AI.engine.player.z }));
+  T.check("'Stuck?' puts you back at the start", Math.hypot(back.x - st.x, back.z - st.z) < 0.5, back);
+  await ev(() => { AI.debug.S.insp.msGlare = { tool: true, tried: [], answer: "no", correct: true }; AI.debug.ACTS.pause(); document.querySelector('#panel [data-act="restart"]').click(); });
+  await sleep(200);
+  T.check("restart asks first", (await panel()) === "confirm");
+  await ev(() => document.querySelector('#panel [data-act="restartYes"]').click());
+  await sleep(600);
+  const rs = await ev(() => ({ panel: !document.querySelector("#panel").hidden, insp: Object.keys(AI.debug.S.insp).length, phase: AI.debug.S.phase }));
+  T.check("restart clears progress and closes the menu", !rs.panel && rs.insp === 0 && rs.phase === "p1", rs);
+
+  // ---------------------------------------------------------------- captions and sounds
+  await ev(() => AI.audio.chime());
+  await sleep(100);
+  T.check("sounds show captions", (await ev(() => document.querySelector("#captions").textContent)) === "[Elevator chimes]");
+  await ev(() => { AI.setSetting("captions", false); document.querySelector("#captions").hidden = true; AI.audio.door(true, null); });
+  await sleep(100);
+  T.check("captions can be turned off", await ev(() => document.querySelector("#captions").hidden));
+  await ev(() => AI.setSetting("captions", true));
+  await ev(() => { const D = AI.debug; D.S.fixes = { msCross: "aps" }; AI.engine.load(D.S.loc, { fixes: D.S.fixes }); const E = AI.engine; E.place(0, 30, Math.PI); E.keys = { KeyW: true }; E.simulate(1.5); E.keys = {}; });
+  await sleep(200);
+  T.check("crossing signal chirps at the museum crosswalk", /Crossing signal/.test(await ev(() => document.querySelector("#captions").textContent)));
+  await ev(() => AI.debug.startP1("zoo"));
+  await ev(() => { const E = AI.engine; E.place(-13, -35, Math.PI / 2); });
+  await until(() => AI.audio._pendingAmb === "tunnel");
+  T.check("the underpass sounds like a tunnel", (await ev(() => AI.audio._pendingAmb)) === "tunnel");
+  await ev(() => { const E = AI.engine; E.place(0, 10, 0); });
+  await until(() => AI.audio._pendingAmb === "outdoor");
+  T.check("outside sounds like outdoors", (await ev(() => AI.audio._pendingAmb)) === "outdoor");
+
+  // ---------------------------------------------------------------- comfort and quality
+  await ev(() => AI.setSetting("reduceMotion", true));
+  T.check("reduce motion sets a page class", await ev(() => document.body.classList.contains("reduce-motion")));
+  await ev(() => AI.setSetting("reduceMotion", false));
+  for (const q of ["low", "medium", "high", "auto"]) {
+    const r = await ev((q) => { AI.setSetting("quality", q); const R = AI.engine.renderer; return { pr: R.getPixelRatio(), sh: R.shadowMap.enabled }; }, q);
+    T.check(`quality "${q}" applies`, q === "low" ? !r.sh && r.pr <= 0.75 : r.sh, r);
+  }
+
+  // ---------------------------------------------------------------- controller
+  const pad = await ev(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const gp = { connected: true, id: "test pad", index: 0, mapping: "standard", axes: [0, -1, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [gp];
+    const frames = (n) => new Promise((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    const press = async (i) => { gp.buttons[i].pressed = true; await frames(3); gp.buttons[i].pressed = false; await frames(3); };
+    const E = AI.engine, x0 = E.player.x, z0 = E.player.z;
+    await frames(12);
+    gp.axes = [0, 0, 0, 0];
+    const moved = Math.hypot(E.player.x - x0, E.player.z - z0);
+    await press(9);
+    const paused = document.querySelector("#panel").dataset.kind;
+    await press(13);
+    const focus = document.activeElement && document.activeElement.textContent.trim();
+    await press(1);
+    const closed = document.querySelector("#panel").hidden;
+    navigator.getGamepads = () => [];
+    return { moved, paused, focus, closed };
+  });
+  T.check("left stick moves", pad.moved > 0.2, pad.moved.toFixed(2) + " m");
+  T.check("Start opens the pause menu", pad.paused === "pause");
+  T.check("D-pad moves focus in menus", !!pad.focus, pad.focus);
+  T.check("B closes the menu", pad.closed);
+
+  const swap = await ev(async () => {
+    const frames = (n) => new Promise((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    const gp = { connected: true, id: "test pad", index: 0, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [gp];
+    const press = async (i) => { gp.buttons[i].pressed = true; await frames(3); gp.buttons[i].pressed = false; await frames(3); };
+    AI.setSetting("padLayout", "both");
+    await frames(2);
+    await press(9);
+    const opened = document.querySelector("#panel").dataset.kind;
+    await press(0); // physical A is now "back"
+    const closed = document.querySelector("#panel").hidden;
+    const yaw0 = AI.engine.player.yaw;
+    gp.axes = [1, 0, 0, 0]; // left stick now looks
+    await frames(8);
+    gp.axes = [0, 0, 0, 0];
+    const turned = Math.abs(AI.engine.player.yaw - yaw0);
+    navigator.getGamepads = () => [];
+    AI.setSetting("padLayout", "standard");
+    return { opened, closed, turned };
+  });
+  T.check("controller layout: swapped A/B and sticks work", swap.opened === "pause" && swap.closed && swap.turned > 0.05, swap);
+
+  // ---------------------------------------------------------------- graphics card reset
+  const cl = await ev(async () => {
+    const ext = AI.engine.renderer.getContext().getExtension("WEBGL_lose_context");
+    if (!ext) return { skip: true };
+    ext.loseContext();
+    await new Promise((r) => setTimeout(r, 500));
+    const msg = document.querySelector("#loading").hidden ? "" : document.querySelector("#loading").textContent;
+    ext.restoreContext();
+    await new Promise((r) => setTimeout(r, 1500));
+    return { lostMsg: msg, recovered: !AI.engine.contextLost, phase: AI.debug.S.phase };
+  });
+  T.check("graphics reset shows a message and recovers", cl.skip || (cl.lostMsg && cl.recovered && cl.phase === "p1"), cl);
+
+  // ---------------------------------------------------------------- switching tabs pauses
+  await ev(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
+  await sleep(200);
+  T.check("switching tabs pauses the game", (await panel()) === "pause");
+  await ev(() => { delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); AI.debug.ACTS.closePanel(); });
+
+  // ---------------------------------------------------------------- saved results
+  const best = await ev(() => { AI.recordResult("zoo", 7, 10); return JSON.parse(localStorage.getItem("accessInspector.progress.v1")); });
+  T.check("best results are saved", best && best.best && best.best.zoo && best.best.zoo.points === 7, best);
+  await ev(() => localStorage.clear());
+
+  // ---------------------------------------------------------------- key remapping
+  await ev(() => { AI.debug.startP1("zoo"); AI.debug.ACTS.pause(); document.querySelector('#panel [data-act="settings"]').click(); });
+  await sleep(200);
+  await ev(() => document.querySelector('[data-act="rebind"][data-arg="forward"]').click());
+  T.check("key button waits for a key", (await ev(() => document.querySelector("#keyval-forward").textContent)) === "Press a key…");
+  await page.keyboard.press("KeyI");
+  await sleep(150);
+  const kb = await ev(() => ({ forward: AI.settings.keys.forward, label: document.querySelector("#keyval-forward").textContent, msg: document.querySelector("#key-msg").textContent, panel: document.querySelector("#panel").dataset.kind }));
+  T.check("pressing a key rebinds it, and the menu stays open", kb.forward === "KeyI" && kb.label === "I" && kb.panel === "settings", kb);
+  await ev(() => document.querySelector('[data-act="rebind"][data-arg="back"]').click());
+  await page.keyboard.press("KeyI");
+  await sleep(150);
+  const sw = await ev(() => ({ back: AI.settings.keys.back, forward: AI.settings.keys.forward, msg: document.querySelector("#key-msg").textContent }));
+  T.check("taking another action's key swaps the two", sw.back === "KeyI" && sw.forward === "KeyS" && /moved to S/.test(sw.msg), sw);
+  await ev(() => document.querySelector('[data-act="rebind"][data-arg="turnLeft"]').click());
+  await page.keyboard.press("Escape");
+  await sleep(150);
+  T.check("Esc cancels without closing settings", (await ev(() => AI.settings.keys.turnLeft === "KeyQ" && document.querySelector("#panel").dataset.kind === "settings")));
+  await ev(() => document.querySelector('[data-act="rebind"][data-arg="turnLeft"]').click());
+  await page.keyboard.press("Digit2");
+  await sleep(150);
+  T.check("keys the game needs can't be taken", (await ev(() => AI.settings.keys.turnLeft === "KeyQ" && /already used/.test(document.querySelector("#key-msg").textContent))));
+  const mv = await ev(() => { AI.debug.ACTS.closePanel(); const E = AI.engine; E.place(0, 10, 0); const z0 = E.player.z; E.keys = { KeyS: true }; E.simulate(0.5); E.keys = {}; E.simulate(1); const zS = E.player.z; E.keys = { KeyW: true }; E.simulate(0.5); const zW = E.player.z; E.keys = {}; return { forwardWithS: z0 - zS, withW: zW - zS }; });
+  T.check("the new key moves you, the old one doesn't", mv.forwardWithS > 0.3 && Math.abs(mv.withW) < 0.01, mv);
+  await ev(() => AI.debug.ACTS.help());
+  T.check("help shows your keys", /\bS\b/.test(await ev(() => document.querySelector("#panel .controls li:nth-child(2)").textContent)));
+  await ev(() => { AI.resetSettings(); AI.debug.ACTS.closePanel(); });
+  T.check("reset restores the default keys", await ev(() => AI.settings.keys.forward === "KeyW" && AI.settings.keys.back === "KeyS"));
+
+  // ---------------------------------------------------------------- quitting asks first
+  await ev(() => { AI.debug.ACTS.pause(); document.querySelector('#panel [data-act="quit"]').click(); });
+  await sleep(150);
+  T.check("quitting mid-inspection asks first", (await panel()) === "confirm" && (await ev(() => AI.debug.S.phase)) === "p1");
+  await ev(() => document.querySelector('#panel [data-act="pause"]').click());
+  T.check("cancel goes back to the pause menu", (await panel()) === "pause");
+  await ev(() => AI.debug.ACTS.closePanel());
+
+  // ---------------------------------------------------------------- touch screens
+  const tc = await ev(async () => {
+    const c = document.querySelector("#view"), E = AI.engine;
+    const frames = (n) => new Promise((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    const mk = (id, x, y) => new Touch({ identifier: id, target: c, clientX: x, clientY: y });
+    const fire = (type, t) => c.dispatchEvent(new TouchEvent(type, { changedTouches: [t], touches: type === "touchend" ? [] : [t], cancelable: true, bubbles: true }));
+    AI.debug.startP1("zoo");
+    E.place(0, 10, 0);
+    await frames(3);
+    const z0 = E.player.z;
+    fire("touchstart", mk(1, 120, 420));
+    fire("touchmove", mk(1, 120, 360));
+    await frames(15);
+    const stick = !document.querySelector("#stick").hidden;
+    fire("touchend", mk(1, 120, 360));
+    const moved = z0 - E.player.z;
+    const yaw0 = E.player.yaw;
+    fire("touchstart", mk(2, 800, 300));
+    fire("touchmove", mk(2, 700, 300));
+    fire("touchend", mk(2, 700, 300));
+    const turned = Math.abs(E.player.yaw - yaw0);
+    // tap the locked men's room door
+    E.place(-24.9, -38.5, Math.PI / 2);
+    E.player.pitch = -0.05;
+    document.querySelector("#toasts").innerHTML = "";
+    await frames(3);
+    const r = c.getBoundingClientRect();
+    fire("touchstart", mk(3, r.left + r.width / 2, r.top + r.height / 2));
+    fire("touchend", mk(3, r.left + r.width / 2, r.top + r.height / 2));
+    await frames(2);
+    return { moved, stick, turned, tapped: document.querySelector("#toasts").textContent, touchUI: document.body.classList.contains("touch") };
+  });
+  T.check("touch: the left side is a stick that moves you", tc.moved > 0.2 && tc.stick, tc);
+  T.check("touch: dragging on the right looks around", tc.turned > 0.05);
+  T.check("touch: tapping a door uses it", tc.tapped.length > 0, tc.tapped);
+  T.check("Menu button in the HUD opens the pause menu", await ev(() => { const b = [...document.querySelectorAll("#hud-buttons button")].find((x) => /Menu/.test(x.textContent)); if (!b) return false; b.click(); return document.querySelector("#panel").dataset.kind === "pause"; }));
+  await ev(() => AI.debug.ACTS.closePanel());
+  T.check("mode chips can be clicked", await ev(() => { document.querySelector('#hud-mode [data-arg="chair"]').click(); return AI.engine.player.mode === "chair"; }));
+
+  // ---------------------------------------------------------------- continue where you left off
+  await ev(() => {
+    const D = AI.debug;
+    D.startP1("museum");
+    D.S.insp.msGlare = { tool: true, tried: [], answer: "no", correct: true };
+    D.S.insp.msDesk = { tool: true, tried: [], answer: "no", correct: true };
+    D.S.fixes.msDesk = "shelf";
+    AI.engine.place(10, 5, 1);
+    D.ACTS.pause();
+    document.querySelector('#panel [data-act="quit"]').click();
+    document.querySelector('#panel [data-act="title"]').click();
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.AI && AI.engine);
+  const cont = await ev(() => { const b = document.querySelector('#screen [data-act="continue"]'); return b ? b.textContent : null; });
+  T.check("the title screen offers to continue", /Continue: Saint Louis Art Museum, inspection/.test(cont || ""), cont);
+  await ev(() => document.querySelector('#screen [data-act="continue"]').click());
+  await sleep(600);
+  const back2 = await ev(() => ({ phase: AI.debug.S.phase, insp: Object.keys(AI.debug.S.insp).length, fix: AI.debug.S.fixes.msDesk, x: +AI.engine.player.x.toFixed(1), z: +AI.engine.player.z.toFixed(1) }));
+  T.check("continuing brings back your notes, fixes and place", back2.phase === "p1" && back2.insp === 2 && back2.fix === "shelf" && Math.hypot(back2.x - 10, back2.z - 5) < 0.6, back2);
+  await ev(() => AI.debug.ACTS.report());
+  await page.reload();
+  await page.waitForFunction(() => window.AI && AI.engine);
+  await ev(() => document.querySelector('#screen [data-act="continue"]').click());
+  await sleep(300);
+  T.check("after the inspection, continuing goes to the report", await ev(() => AI.debug.S.phase === "report" && !!document.querySelector('#screen [data-act="p2intro"]')));
+  await ev(() => AI.debug.ACTS.end("0"));
+  await page.reload();
+  await page.waitForFunction(() => window.AI && AI.engine);
+  T.check("finishing a place clears the saved run", await ev(() => !document.querySelector('#screen [data-act="continue"]')));
+  await ev(() => localStorage.clear());
+
+  // ---------------------------------------------------------------- no WebGL at all
+  const ctx2 = await browser.newContext();
+  const p2 = await ctx2.newPage();
+  await p2.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...a) { return /webgl/i.test(type) ? null : orig.call(this, type, ...a); };
+  });
+  await p2.goto(require("./lib").GAME_URL);
+  await sleep(1500);
+  T.check("without WebGL, a clear help screen shows", await p2.evaluate(() => /3D graphics couldn't start/.test(document.querySelector("#screen").textContent)));
+  await ctx2.close();
+
+  // ---------------------------------------------------------------- storage blocked (private mode, school lockdowns)
+  const ctx3 = await browser.newContext();
+  const p3 = await ctx3.newPage();
+  const errs3 = [];
+  p3.on("pageerror", (e) => errs3.push(e.message));
+  await p3.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new Error("storage blocked"); } }));
+  await p3.goto(require("./lib").GAME_URL);
+  await p3.waitForFunction(() => window.AI && AI.engine, null, { timeout: 20000 }).catch(() => {});
+  const okBlocked = await p3.evaluate(() => { AI.setSetting("fov", 90); AI.recordResult("zoo", 5, 10); AI.debug.startP1("zoo"); return AI.engine.camera.fov === 90 && AI.debug.S.phase === "p1"; }).catch((e) => "error: " + e.message);
+  T.check("works when the browser blocks saving", okBlocked === true && errs3.length === 0, errs3.join("; ") || String(okBlocked));
+  await ctx3.close();
+
+  await browser.close();
+  T.done(errors);
+})();

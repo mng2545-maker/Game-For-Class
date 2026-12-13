@@ -1,0 +1,120 @@
+# Quality checklist
+
+This is the checklist I hold the game to. It is modeled on what big game studios check before they ship a game: the technical requirements consoles and stores test for (no crashes, a pause menu, saving, recovering from errors), the [Xbox Accessibility Guidelines](https://learn.microsoft.com/en-us/gaming/accessibility/guidelines), and the WCAG 2.1 rules for menus and text. Commercial games like big online games and life simulators were used as a bar for polish, not as something to copy.
+
+Each item says how it was checked:
+
+- **Test** means an automated test in `tests/` checks it on every run (see the README).
+- **Code** means it was built and checked by reading the code and trying it by hand in a test browser, but no automated test covers it.
+
+Scoring: Pass = 1, Partial = ½, Not yet = 0.
+
+**Latest result: 94%** (51 pass, 3 partial, 2 not yet, out of 56). Automated tests: 166 checks in 6 suites, all passing (smoke 12, physics 37, systems 59, accessibility 35, practice 11, visitors 12).
+
+## 1. Stability
+
+| # | Item | Result | How it was checked |
+| --- | --- | --- | --- |
+| 1 | No errors anywhere: every place, both phases, both visitors, with and without fixes, every wrap-up screen | Pass | Test: `smoke`, `visitors` (fails on any page error) |
+| 2 | One bad frame can't freeze the game | Pass | Code: the game loop catches errors and keeps going |
+| 3 | Recovers if the graphics card resets (WebGL context loss) | Pass | Test: `systems` forces a reset and checks the game comes back |
+| 4 | A clear help screen if 3D graphics can't start | Pass | Test: `systems` turns WebGL off |
+| 5 | Still works if the browser blocks saving | Pass | Test: `systems` |
+| 6 | No memory growth from loading places again and again | Pass | Test: `smoke` (GPU geometry and texture counts stay the same) |
+| 7 | You can't get stuck: falling out of the world puts you back, and the pause menu has "Stuck? Go back to the start point" | Pass | Test: `physics`, `systems` |
+| 8 | No dead ends: every visit plays through to its end | Pass | Test: `visitors`, 12 runs |
+| 9 | Every room you need can be reached | Pass | Test: `visitors`. This found a sofa blocking the bedroom door at University Square, which is now fixed. |
+
+## 2. Performance
+
+| # | Item | Result | How it was checked |
+| --- | --- | --- | --- |
+| 10 | Each place loads in under 1.5 seconds | Pass | Test: `smoke` (80 to 230 ms in a software-rendered test browser) |
+| 11 | No stutter the first time you look at something new (shaders are prepared while loading) | Pass | Code |
+| 12 | Movement math is cheap | Pass | Test: `physics` (well under 0.5 ms a frame) |
+| 13 | Automatic quality lowers the resolution when frames slow down and raises it when there's room | Pass | Test: `systems` checks the presets. Seen working in the test browser, where it dropped to 72%. |
+| 14 | Quality presets: Automatic, Low, Medium, High | Pass | Test: `systems` |
+| 15 | Holds 60 frames a second on a typical classroom laptop | Not yet | Only tested with software rendering here. Needs a check on real school computers. |
+
+## 3. Controls
+
+| # | Item | Result | How it was checked |
+| --- | --- | --- | --- |
+| 16 | Mouse and keyboard | Pass | Test: `practice` |
+| 17 | Fully playable with the keyboard alone | Pass | Test: `practice` plays the practice room with keys only |
+| 18 | Controller in the game and in every menu | Pass | Test: `systems` (sticks, Start, D-pad, B) |
+| 19 | Keys can be changed, and help text shows your keys | Pass | Test: `systems` |
+| 20 | Look speed and invert up and down | Pass | Test: `systems` |
+| 21 | Works when the browser won't lock the mouse (drag to look) | Pass | Code |
+| 22 | Controller buttons can be changed | Partial | Test: `systems`. Settings has layouts: swap A and B, swap the sticks for left-handed play, or both. You can't move every button one by one. |
+| 23 | Touch screens and tablets | Pass | Test: `systems`. The left side of the screen is a stick for moving, you drag anywhere else to look, and you tap something to use it. The HUD has a Menu button and mode buttons you can tap. |
+
+## 4. Menus and screen
+
+| # | Item | Result | How it was checked |
+| --- | --- | --- | --- |
+| 24 | Pause menu: Resume, Checklist, Settings, Controls, Stuck?, Restart, Quit. It opens with Esc, Start or the Menu button. | Pass | Test: `systems` |
+| 25 | Restart and Quit ask before throwing away progress | Pass | Test: `systems` |
+| 26 | Esc (or B) always goes back one step | Pass | Test: `systems` |
+| 27 | Switching tabs pauses the game and its sound | Pass | Test: `systems` |
+| 28 | Goal compass: points to your next goal, or to the nearest spot you haven't inspected | Pass | Test: `systems` |
+| 29 | Things you can use are outlined when you point at them, with a prompt that says what clicking does | Pass | Test: `systems` |
+| 30 | The heads-up display never overlaps itself, at 900 to 1280 pixels wide and at every text size | Pass | Test: `systems` checks three sizes |
+| 31 | Messages stay up long enough to read (longer messages stay longer) | Pass | Code |
+| 32 | Smooth fades and panel animations, shortened when Reduce motion is on | Pass | Code |
+| 33 | A tutorial teaches every control before you need it | Pass | Test: `practice` |
+| 34 | Saves your progress | Pass | Test: `systems`. Your inspection saves as you play, and Continue on the title screen picks up where you left off, in the same spot. Settings and your best score at each place are saved too. A visit you're in the middle of starts over. |
+
+## 5. Sound
+
+| # | Item | Result | How it was checked |
+| --- | --- | --- | --- |
+| 35 | A sound for every action: steps on each kind of floor, wheels, cane, doors, buttons, menus, right and wrong answers, money | Pass | Code |
+| 36 | Background sound that changes with the place: outdoors, indoors, the zoo underpass | Pass | Test: `systems` (tunnel and outdoors) |
+| 37 | Sounds come from where things are (left, right, near, far) | Pass | Code |
+| 38 | Separate volumes: main, effects, background | Pass | Code |
+
+## 6. Accessibility
+
+| # | Item | Result | How it was checked |
+| --- | --- | --- | --- |
+| 39 | Every screen and panel meets WCAG 2.1 A and AA (contrast, labels, headings, focus) | Pass | Test: `a11y` runs axe on 35 screens and panels |
+| 40 | Text size: Normal, Large, Larger | Pass | Test: `systems` |
+| 41 | Captions for sounds, which you can turn off | Pass | Test: `systems` |
+| 42 | Reduce motion, on by default if your computer asks for it | Pass | Test: `systems` |
+| 43 | Head bob on or off, and field of view, to help with motion sickness | Pass | Test: `systems` |
+| 44 | Nothing is shown by color alone: markers and results always have words or a symbol | Pass | Code |
+| 45 | Menus and messages work with a screen reader | Pass | Code and `a11y`: plain HTML, labeled controls, messages announced |
+| 46 | The 3D world itself is described for screen reader users | Partial | Every spot is described in words when you inspect it, but walking around isn't narrated. |
+| 47 | Nothing needs fast reactions or exact timing | Pass | Code: there are no timed button presses. When the elevator doors close too fast, that's a story choice, not a reflex test. |
+| 48 | Help getting around: "Go there" in the checklist, the compass, and the Stuck? option | Pass | Test: `systems` |
+
+## 7. Content
+
+| # | Item | Result | How it was checked |
+| --- | --- | --- | --- |
+| 49 | Every inspection quotes the real CHEC-M or CHEC-LV item | Pass | Code |
+| 50 | The game says the zoo and museum layouts and barriers are made up | Pass | Code: the place screen and the sources page |
+| 51 | No placeholder words or art on screen | Pass | Code: searched all game text |
+| 52 | Every online source has an exact link and access date | Partial | Some links still need to be added. See "Before presenting" in the README. |
+
+## 8. Building and sharing
+
+| # | Item | Result | How it was checked |
+| --- | --- | --- | --- |
+| 53 | Automated tests anyone can run with `npm test` | Pass | `tests/` |
+| 54 | Runs from a double-click, offline, with nothing to install | Pass | Code: no build step, and the 3D library is included |
+| 55 | A README that explains how to play, the settings and the tests | Pass | `README.md` |
+| 56 | Tested in Chrome, Edge, Firefox and Safari on real computers | Not yet | Only tested in headless Chromium. Try it in each browser before presenting. |
+
+## Notes on difficulty
+
+- At University Square, neither visitor can reach her goal if you fix nothing. Each would need 12 energy and only has 10. This is on purpose. The cheapest fixes that work cost $3,175, well inside the $5,000 budget, and with them both visitors make it on their own.
+- At the zoo and the museum, every working fix together costs more than $5,000, so you have to choose who to help first. The wrap-up points this out.
+
+## What's left
+
+1. Play it on real school computers and tablets, in each browser (items 15 and 56).
+2. Let players move each controller button one by one (item 22).
+3. Describe the 3D world for screen reader users as they walk (item 46).
+4. Add the missing source links (item 52).

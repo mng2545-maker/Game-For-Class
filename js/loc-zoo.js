@@ -249,9 +249,15 @@
       sealion(W, 24, 0.65, -38, 0.6, false);
       sealion(W, 20.2, 0.5, -44.5, -1.2, false);
       const swimmers = [sealion(W, 22, 0.08, -33, 0, true), sealion(W, 26, 0.08, -42, 0, true)];
-      let t = 0;
+      let t = 0, bark = 4;
       W.tickers.push((dt) => {
         t += dt;
+        // sea lions bark now and then; you hear them from the hill
+        bark -= dt;
+        if (bark <= 0) {
+          bark = 9 + Math.random() * 10;
+          if (AI.audio) AI.audio.seaLion([22.5, -38]);
+        }
         swimmers.forEach((s, i) => {
           const a = t * (0.35 + i * 0.1) + i * 2.5;
           s.position.x = 22.5 + Math.cos(a) * (4.2 - i);
@@ -301,7 +307,7 @@
       W.floor(-10, -36.5, -6, -33.5, T + 0.012, "concrete");
       W.fixture(-13, T + 2.6, -35, { type: "strip", on: lit, glowI: lit ? 1.4 : 0.05, intensity: lit ? 7 : 0, light: lit, drop: 0.4 });
       W.sign(-9.95, T + 2.95, -35, 2.4, 0.4, PI / 2, { bg: "#2d2a26", fg: "#e9e1cf", lines: [{ text: "ZOO RAILROAD", size: 0.55, bold: true }] }, { backing: false });
-      W.area(-16.2, -37, -9.8, -33, lit ? { hemi: 0.55, exposure: 1.1, sun: 1, lux: 320 } : { hemi: 0.1, exposure: 1.2, sun: 1, lux: 35 });
+      W.area(-16.2, -37, -9.8, -33, lit ? { hemi: 0.55, exposure: 1.1, sun: 1, lux: 320, amb: "tunnel" } : { hemi: 0.1, exposure: 1.2, sun: 1, lux: 35, amb: "tunnel" });
       // a hedge along the hilltop west of the railroad, so the path goes through the underpass
       W.hedge(-60, -27.4, -16, -26.6, 1.2, T);
 

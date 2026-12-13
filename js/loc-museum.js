@@ -129,8 +129,8 @@
       });
       if (aps) {
         // On Rosa's visit the crosswalk spot already tells her about the new signal.
-        W.zone(-2.4, 32, 2.4, 34.6, "apsFar", { act: (api) => { if (!(api.phase === "p2" && api.visitor === "rosa")) api.toast("The button chirps. A voice says: \"Walk sign is on to cross Fine Arts Drive.\"", "info", 4500); } });
-        W.zone(-2.4, 19.4, 2.4, 22, "apsNear", { act: (api) => { if (!(api.phase === "p2" && api.visitor === "rosa")) api.toast("The button chirps. A voice says: \"Walk sign is on to cross Fine Arts Drive.\"", "info", 4500); } });
+        W.zone(-2.4, 32, 2.4, 34.6, "apsFar", { act: (api) => { if (AI.audio) AI.audio.chirp([1.6, 33.3]); if (!(api.phase === "p2" && api.visitor === "rosa")) api.toast("The button chirps. A voice says: \"Walk sign is on to cross Fine Arts Drive.\"", "info", 4500); } });
+        W.zone(-2.4, 19.4, 2.4, 22, "apsNear", { act: (api) => { if (AI.audio) AI.audio.chirp([1.6, 20.7]); if (!(api.phase === "p2" && api.visitor === "rosa")) api.toast("The button chirps. A voice says: \"Walk sign is on to cross Fine Arts Drive.\"", "info", 4500); } });
       }
 
       // ---- the plaza on top of the hill

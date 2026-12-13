@@ -331,6 +331,7 @@
 
   const texCache = {};
   const matCache = {};
+  AI._matCache = matCache; // the engine swaps reflections here after a graphics reset
 
   function texture(name) {
     if (texCache[name]) return texCache[name];

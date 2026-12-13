@@ -148,8 +148,8 @@
 
     // Steps the practice walks you through.
     steps: [
-      { id: "look", text: "Look around: move your mouse. (No mouse? Q and E turn.)" },
-      { id: "walk", text: "Walk to the yellow circle with W A S D or the arrow keys.", beacon: [-2.5, -3.6] },
+      { id: "look", text: "Look around: move your mouse. (No mouse? {turnLeft} and {turnRight} turn.)" },
+      { id: "walk", text: "Walk to the yellow circle with {forward} {left} {back} {right} or the arrow keys.", beacon: [-2.5, -3.6] },
       { id: "inspect", text: "Point at the left doorway and click it (or press Space) to inspect it." },
       { id: "chair", text: "Press 2 to switch to a wheelchair." },
       { id: "try30", text: "Try to roll through the left doorway." },

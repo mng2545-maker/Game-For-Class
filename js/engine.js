@@ -31,17 +31,9 @@
       r.toneMapping = THREE.ACESFilmicToneMapping;
       r.toneMappingExposure = 1;
       this.scene = new THREE.Scene();
-      // a blurred sky for glass and metal to reflect
-      const pm = new THREE.PMREMGenerator(r);
-      const envScene = new THREE.Scene();
-      envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ map: AI.skyTexture(), side: THREE.BackSide })));
-      const envGround = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: "#77715f" }));
-      envGround.rotation.x = -Math.PI / 2;
-      envGround.position.y = -1.2;
-      envScene.add(envGround);
-      AI.envMap = pm.fromScene(envScene, 0.03).texture;
-      pm.dispose();
-      this.camera = new THREE.PerspectiveCamera(70, 1, 0.05, 500);
+      this.makeEnvMap();
+      const ST = AI.settings || {};
+      this.camera = new THREE.PerspectiveCamera(ST.fov || 70, 1, 0.05, 500);
       this.rig = new THREE.Group();
       this.head = new THREE.Group();
       this.rig.add(this.head);
@@ -93,19 +85,141 @@
       this.beacons = new THREE.Group();
       this.scene.add(this.beacons);
       this.buildBody();
+      this.buildHighlight();
       this.bindInput();
+      this.scale = 1; // dynamic resolution, 0.6 to 1
+      this.frameAvg = 1 / 60;
+      this.qualityT = 0;
+      this.goodRuns = 0;
+      this.applyQuality();
       this.resize();
       window.addEventListener("resize", () => this.resize());
+      if (AI.onSetting)
+        AI.onSetting((k, v) => {
+          if (k === "fov") {
+            this.camera.fov = v;
+            this.camera.updateProjectionMatrix();
+          }
+          if (k === "quality") this.applyQuality();
+        });
+      // If the graphics card resets, wait, then rebuild what was lost.
+      canvas.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        this.contextLost = true;
+        this.emit("contextlost");
+      });
+      canvas.addEventListener("webglcontextrestored", () => {
+        this.contextLost = false;
+        this.makeEnvMap(true);
+        this.applyQuality();
+        this.emit("contextrestored");
+      });
       this.last = performance.now();
       this.fpsTime = 0;
       this.frames = 0;
+      this.safe = null;
+      this.safeT = 0;
+      this.stepPhase = 0;
       const loop = (t) => {
-        const dt = Math.min(0.05, (t - this.last) / 1000);
+        const raw = Math.max(0, (t - this.last) / 1000);
+        const dt = Math.min(0.05, raw);
+        this.rawDt = raw;
         this.last = t;
-        this.tick(dt);
+        try {
+          this.tick(dt);
+          this.watchFrameTime(raw);
+        } catch (err) {
+          // Never let one bad frame stop the game loop.
+          if (!this._errShown) {
+            this._errShown = true;
+            console.error(err);
+          }
+        }
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
+    }
+
+    // A blurred sky for glass and metal to reflect.
+    makeEnvMap(swap) {
+      const old = AI.envMap;
+      const pm = new THREE.PMREMGenerator(this.renderer);
+      const envScene = new THREE.Scene();
+      envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ map: AI.skyTexture(), side: THREE.BackSide })));
+      const envGround = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshBasicMaterial({ color: "#77715f" }));
+      envGround.rotation.x = -Math.PI / 2;
+      envGround.position.y = -1.2;
+      envScene.add(envGround);
+      AI.envMap = pm.fromScene(envScene, 0.03).texture;
+      pm.dispose();
+      if (swap && old) {
+        const fix = (m) => {
+          if (m && m.envMap === old) {
+            m.envMap = AI.envMap;
+            m.needsUpdate = true;
+          }
+        };
+        Object.values(AI._matCache || {}).forEach(fix);
+        this.scene.traverse((o) => o.material && (Array.isArray(o.material) ? o.material.forEach(fix) : fix(o.material)));
+      }
+    }
+
+    // Graphics presets. "auto" starts high and lowers the resolution if frames get slow.
+    applyQuality() {
+      const q = (AI.settings && AI.settings.quality) || "auto";
+      const dpr = window.devicePixelRatio || 1;
+      const r = this.renderer;
+      const preset = {
+        low: { ratio: Math.min(dpr, 1) * 0.75, shadows: false, map: 1024 },
+        medium: { ratio: Math.min(dpr, 1.25), shadows: true, map: 1024 },
+        high: { ratio: Math.min(dpr, 2), shadows: true, map: 2048 },
+        auto: { ratio: Math.min(dpr, 2), shadows: true, map: this.autoMap || 2048 },
+      }[q] || { ratio: 1, shadows: true, map: 2048 };
+      this.quality = q;
+      if (q !== "auto") this.scale = 1;
+      this.baseRatio = preset.ratio;
+      r.setPixelRatio(Math.max(0.5, preset.ratio * this.scale));
+      if (r.shadowMap.enabled !== preset.shadows) {
+        r.shadowMap.enabled = preset.shadows;
+        this.scene.traverse((o) => {
+          if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true));
+        });
+      }
+      r.shadowMap.type = q === "high" || q === "auto" ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+      if (this.sun.shadow.mapSize.x !== preset.map) {
+        this.sun.shadow.mapSize.set(preset.map, preset.map);
+        if (this.sun.shadow.map) {
+          this.sun.shadow.map.dispose();
+          this.sun.shadow.map = null;
+        }
+      }
+      this.resize();
+    }
+
+    // Keep frames smooth: on "auto", lower the resolution when frames take too long,
+    // and raise it again when there's room.
+    watchFrameTime(raw) {
+      if (raw <= 0 || raw > 0.5 || document.hidden) return;
+      this.frameAvg += (raw - this.frameAvg) * 0.05;
+      if (this.quality !== "auto" || this.paused) return;
+      this.qualityT += raw;
+      if (this.qualityT < 1.5) return;
+      this.qualityT = 0;
+      const ms = this.frameAvg * 1000;
+      if (ms > 22 && this.scale > 0.6) {
+        this.scale = Math.max(0.6, this.scale * 0.85);
+        this.goodRuns = 0;
+        this.applyQuality();
+      } else if (ms > 22 && this.scale <= 0.6 && (this.autoMap || 2048) > 1024) {
+        this.autoMap = 1024;
+        this.applyQuality();
+      } else if (ms < 15 && this.scale < 1) {
+        if (++this.goodRuns >= 3) {
+          this.goodRuns = 0;
+          this.scale = Math.min(1, this.scale * 1.1);
+          this.applyQuality();
+        }
+      } else this.goodRuns = 0;
     }
 
     on(name, fn) {
@@ -190,6 +304,15 @@
       this.refreshMeasures(ctx.showMeasures || []);
       this.markers.clear();
       this.beacons.clear();
+      this.beaconPos = null;
+      this.hover = null;
+      this.safe = null;
+      // compile the shaders now, so the first frames don't stutter
+      try {
+        this.renderer.compile(this.scene, this.camera);
+      } catch (e) {
+        /* compiling early is only an optimization */
+      }
       return W;
     }
 
@@ -332,6 +455,7 @@
       const now = performance.now() / 1000;
       if (this.msgCooldown[key] && now - this.msgCooldown[key] < wait) return;
       this.msgCooldown[key] = now;
+      if (AI.audio && /^(narrow|stairs|ledge|drop|steep|bmsg)$/.test(key)) AI.audio.bump();
       this.emit("message", text, key);
     }
 
@@ -339,17 +463,37 @@
       const P = this.player, M = MODES[P.mode], W = this.world;
       const k = this.keys;
       let f = 0, s = 0, turn = 0;
-      if (k.KeyW || k.ArrowUp) f += 1;
-      if (k.KeyS || k.ArrowDown) f -= 1;
-      if (k.KeyA || k.ArrowLeft) s -= 1;
-      if (k.KeyD || k.ArrowRight) s += 1;
-      if (k.KeyQ) turn += 1;
-      if (k.KeyE) turn -= 1;
-      if (k.KeyR) P.pitch = Math.min(1.45, P.pitch + dt * 1.6);
-      if (k.KeyF) P.pitch = Math.max(-1.45, P.pitch - dt * 1.6);
+      const on = (a) => this.held(a);
+      if (on("forward")) f += 1;
+      if (on("back")) f -= 1;
+      if (on("left")) s -= 1;
+      if (on("right")) s += 1;
+      if (on("turnLeft")) turn += 1;
+      if (on("turnRight")) turn -= 1;
+      if (on("lookUp")) P.pitch = Math.min(1.45, P.pitch + dt * 1.6);
+      if (on("lookDown")) P.pitch = Math.max(-1.45, P.pitch - dt * 1.6);
       P.yaw += turn * dt * 2.2;
-      const len = Math.hypot(f, s) || 1;
-      let speed = M.speed * (k.ShiftLeft || k.ShiftRight ? 1.6 : 1);
+      // controller sticks
+      const pad = this.pad;
+      if (pad) {
+        f -= pad.ly;
+        s += pad.lx;
+        const ST = AI.settings || {};
+        const sens = ST.sensitivity || 1;
+        P.yaw -= pad.rx * Math.abs(pad.rx) * dt * 2.8 * sens;
+        P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - pad.ry * Math.abs(pad.ry) * dt * 2.0 * sens * (ST.invertY ? -1 : 1)));
+      }
+      // touch stick
+      const ts = this.touchMove;
+      if (ts && !this.paused) {
+        let tx = (ts.x - ts.x0) / 50, ty = (ts.y - ts.y0) / 50;
+        const tm = Math.hypot(tx, ty);
+        if (tm > 1) { tx /= tm; ty /= tm; }
+        if (tm > 0.15) { s += tx; f -= ty; }
+      }
+      const mag = Math.min(1, Math.hypot(f, s));
+      const len = (Math.hypot(f, s) || 1) / mag || 1;
+      let speed = M.speed * (on("run") ? 1.6 : 1);
       // surface under you
       const under = this.groundAt(P.x, P.z, P.y + 0.05);
       if (P.mode === "chair" && under.s && under.s.kind === "gravel") {
@@ -446,11 +590,13 @@
     }
 
     // ------------------------------------------------------------ picking
-    pickRay() {
+    // What's in front of you: through the crosshair, or through a screen point ([x, y] from -1 to 1).
+    pickRay(ndc) {
       const W = this.world;
       const o = new THREE.Vector3(), d = new THREE.Vector3();
       this.camera.getWorldPosition(o);
-      this.camera.getWorldDirection(d);
+      if (ndc) d.set(ndc[0], ndc[1], 0.5).unproject(this.camera).sub(o).normalize();
+      else this.camera.getWorldDirection(d);
       const maxD = 4;
       const slab = (b) => {
         let t0 = 0, t1 = maxD;
@@ -579,6 +725,7 @@
 
     setBeacon(pos) {
       this.beacons.clear();
+      this.beaconPos = pos || null;
       if (!pos) return;
       const g = new THREE.CylinderGeometry(0.35, 0.35, 6, 24, 1, true);
       const m = new THREE.MeshBasicMaterial({ color: "#ffd54a", transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, fog: false });
@@ -617,13 +764,129 @@
       }
     }
 
+    // Footsteps, the cane, the sound of the place, and a safety net.
+    afterMove(dt, moving) {
+      const P = this.player, W = this.world;
+      const g = this.groundAt(P.x, P.z, P.y + 0.05).s;
+      this.surface = g ? (g.kind === "gravel" ? "gravel" : g.surf || "hard") : "hard";
+      if (AI.audio && !this.paused) {
+        const phase = Math.floor(P.bob / Math.PI);
+        if (moving && phase !== this.stepPhase && P.mode !== "chair") {
+          AI.audio.step(this.surface);
+          if (P.mode === "lowvision" && phase % 2 === 0) AI.audio.caneTap(this.surface);
+        }
+        this.stepPhase = phase;
+        const a = this.levels.area;
+        let amb;
+        if (a && a.amb) amb = a.amb;
+        else if (!a || a === W.defaultArea || (a.lux || 0) >= 5000) amb = W.sky ? "outdoor" : "indoor";
+        else amb = "indoor";
+        AI.audio.setAmbience(amb);
+      }
+      if (this.paused) return;
+      // remember the last safe place to stand; if you ever fall out of the world, go back there
+      this.safeT -= dt;
+      if (this.safeT <= 0 && P.vy === 0) {
+        this.safeT = 0.5;
+        if (this.penetration(P, MODES[P.mode]) < 0.001) this.safe = { x: P.x, z: P.z, y: P.y, yaw: P.yaw };
+      }
+      if (P.y < -8) this.rescue();
+    }
+
+    // Put the player back on solid ground.
+    rescue(spawn) {
+      const s = spawn || this.safe;
+      if (!s) return;
+      this.place(s.x, s.z, s.yaw ?? this.player.yaw, s.y);
+      this.unstick();
+    }
+
+    // Controllers: sticks move and look, buttons act. Menus get their own events.
+    pollPad(dt) {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      let gp = null;
+      for (const p of pads) if (p && p.connected) { gp = p; break; }
+      if (!gp) {
+        this.pad = null;
+        return;
+      }
+      const dz = (v) => (Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82);
+      // controller layout from Settings: swap A and B, and/or swap the sticks (for left-handed play)
+      const layout = (AI.settings && AI.settings.padLayout) || "standard";
+      const swapSticks = layout === "swapSticks" || layout === "both", swapAB = layout === "swapAB" || layout === "both";
+      const raw = gp.axes;
+      const ax = swapSticks ? [raw[2], raw[3], raw[0], raw[1]] : raw;
+      this.pad = this.paused ? null : { lx: dz(ax[0] || 0), ly: dz(ax[1] || 0), rx: dz(ax[2] || 0), ry: dz(ax[3] || 0) };
+      const prev = this._padPrev || [];
+      const now = gp.buttons.map((b) => b && (b.pressed || b.value > 0.5));
+      if (swapAB) [now[0], now[1]] = [now[1], now[0]];
+      const hit = (i) => now[i] && !prev[i];
+      this._padPrev = now;
+      const padActive = now.some(Boolean) || ax.some((v) => Math.abs(v || 0) > 0.5);
+      this.usingPad = this.usingPad || padActive;
+      if (padActive) this.lastInput = "pad";
+      if (hit(0)) this.paused ? this.emit("pad", "a") : this.click();
+      if (hit(1)) this.emit("pad", "b");
+      if (hit(9) || hit(8)) this.emit("pad", "start");
+      if (hit(3)) this.emit("pad", "y");
+      if (hit(2)) this.emit("pad", "x");
+      if (hit(4)) this.emit("pad", "lb");
+      if (hit(5)) this.emit("pad", "rb");
+      // menu navigation: d-pad or left stick, with key-repeat
+      const up = now[12] || (ax[1] || 0) < -0.6, down = now[13] || (ax[1] || 0) > 0.6;
+      const left = now[14] || (ax[0] || 0) < -0.6, right = now[15] || (ax[0] || 0) > 0.6;
+      const dir = up ? "prev" : down ? "next" : left ? "left" : right ? "right" : null;
+      if (this.paused && dir) {
+        this._navT = (this._navT ?? 0) - dt;
+        if (this._navDir !== dir || this._navT <= 0) {
+          this._navT = this._navDir === dir ? 0.14 : 0.4;
+          this._navDir = dir;
+          this.emit("pad", dir);
+        }
+      } else {
+        this._navT = 0;
+        this._navDir = null;
+      }
+    }
+
+    // A glowing outline around whatever the crosshair can use (doors, buttons).
+    buildHighlight() {
+      const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+      const mat = new THREE.LineBasicMaterial({ color: "#ffd54a", transparent: true, opacity: 0.7, depthTest: false, fog: false });
+      this.hl = new THREE.LineSegments(geo, mat);
+      this.hl.renderOrder = 13;
+      this.hl.visible = false;
+      this.scene.add(this.hl);
+    }
+
+    updateHighlight(tt) {
+      const h = this.hover, hl = this.hl;
+      const show = h && !this.paused && h.type !== "spot" && h.x1 - h.x0 < 6 && h.z1 - h.z0 < 6;
+      hl.visible = !!show;
+      if (show) {
+        const pad = 0.03;
+        hl.position.set((h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2, (h.z0 + h.z1) / 2);
+        hl.scale.set(h.x1 - h.x0 + pad, h.y1 - h.y0 + pad, h.z1 - h.z0 + pad);
+        const still = AI.settings && AI.settings.reduceMotion;
+        hl.material.opacity = still ? 0.75 : 0.55 + Math.sin(tt * 5) * 0.2;
+      }
+      // the hovered ? marker grows a little
+      this.markers.children.forEach((m) => {
+        const on = h && h.type === "spot" && m.userData.id === h.id;
+        const s = on ? 0.44 : 0.34;
+        m.scale.set(s, s, s);
+      });
+    }
+
     // ------------------------------------------------------------ input
     bindInput() {
       const c = this.canvas;
       document.addEventListener("keydown", (e) => {
         if (this.paused) return;
         if (e.target && /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) && !this.locked) {
-          if (!/^(Key[WASDQERF]|Arrow)/.test(e.code)) return;
+          const B = (AI.settings && AI.settings.keys) || {};
+          const moveKeys = ["forward", "back", "left", "right", "turnLeft", "turnRight", "lookUp", "lookDown"].map((a) => B[a]);
+          if (!/^Arrow/.test(e.code) && !moveKeys.includes(e.code)) return;
         }
         if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
         this.keys[e.code] = true;
@@ -659,26 +922,82 @@
         }
       });
       document.addEventListener("pointerlockchange", () => {
+        const was = this.locked;
         this.locked = document.pointerLockElement === c;
         if (this.locked) this.lockAvailable = true;
-        this.emit("lock", this.locked);
+        // "released" means the player let go of the mouse (Esc), not that a lock request failed
+        this.emit("lock", this.locked, was && !this.locked);
       });
       document.addEventListener("pointerlockerror", () => {
         this.lockAvailable = false;
-        this.emit("lock", false);
+        this.emit("lock", false, false);
       });
-      // touch: drag to look
-      let lt = null;
-      c.addEventListener("touchstart", (e) => { lt = e.touches[0]; }, { passive: true });
+      // remember the last kind of input, so a controller player isn't asked to lock the mouse
+      document.addEventListener("keydown", () => (this.lastInput = "key"), true);
+      document.addEventListener("mousedown", () => (this.lastInput = "mouse"), true);
+      // Touch: the left part of the screen is a stick for moving. Drag anywhere else to look,
+      // and tap something to use it.
+      this.touchMove = null;
+      this.touchLook = null;
+      c.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        this.lastInput = "touch";
+        document.body.classList.add("touch");
+        for (const t of e.changedTouches) {
+          if (!this.touchMove && t.clientX < window.innerWidth * 0.45) this.touchMove = { id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY };
+          else if (!this.touchLook) this.touchLook = { id: t.identifier, x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, t0: performance.now() };
+        }
+        this.drawStick();
+      }, { passive: false });
       c.addEventListener("touchmove", (e) => {
-        const t = e.touches[0];
-        if (lt) this.look((t.clientX - lt.clientX) * 2, (t.clientY - lt.clientY) * 2);
-        lt = t;
-      }, { passive: true });
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          const m = this.touchMove, l = this.touchLook;
+          if (m && t.identifier === m.id) {
+            m.x = t.clientX;
+            m.y = t.clientY;
+          } else if (l && t.identifier === l.id) {
+            if (!this.paused) this.look((t.clientX - l.x) * 1.6, (t.clientY - l.y) * 1.6);
+            l.x = t.clientX;
+            l.y = t.clientY;
+          }
+        }
+        this.drawStick();
+      }, { passive: false });
+      const touchEnd = (e) => {
+        for (const t of e.changedTouches) {
+          if (this.touchMove && t.identifier === this.touchMove.id) this.touchMove = null;
+          else if (this.touchLook && t.identifier === this.touchLook.id) {
+            const l = this.touchLook;
+            this.touchLook = null;
+            // a quick tap uses whatever is under your finger
+            if (e.type === "touchend" && Math.hypot(t.clientX - l.sx, t.clientY - l.sy) < 14 && performance.now() - l.t0 < 400) {
+              const r = c.getBoundingClientRect();
+              this.click([((t.clientX - r.left) / r.width) * 2 - 1, -((t.clientY - r.top) / r.height) * 2 + 1]);
+            }
+          }
+        }
+        this.drawStick();
+      };
+      c.addEventListener("touchend", touchEnd);
+      c.addEventListener("touchcancel", touchEnd);
+    }
+
+    // The on-screen stick under your thumb.
+    drawStick() {
+      const el = document.getElementById("stick");
+      if (!el) return;
+      const m = this.touchMove;
+      el.hidden = !m;
+      if (!m) return;
+      const dx = m.x - m.x0, dy = m.y - m.y0, d = Math.hypot(dx, dy), k = d > 50 ? 50 / d : 1;
+      el.style.left = m.x0 + "px";
+      el.style.top = m.y0 + "px";
+      el.firstElementChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
     }
 
     requestLock() {
-      if (this.paused) return;
+      if (this.paused || this.lastInput === "pad" || this.lastInput === "touch") return;
       try {
         const p = this.canvas.requestPointerLock();
         if (p && p.catch) p.catch(() => { this.lockAvailable = false; });
@@ -690,16 +1009,24 @@
       if (document.pointerLockElement) document.exitPointerLock();
     }
 
-    look(dx, dy) {
-      const P = this.player;
-      const sens = (AI.settings && AI.settings.sens) || 0.0022;
-      P.yaw -= dx * sens;
-      P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - dy * sens));
+    // Is the key for this action held down? Uses the player's key bindings; arrow keys always move too.
+    held(action) {
+      const k = this.keys, B = (AI.settings && AI.settings.keys) || {};
+      const alt = { forward: "ArrowUp", back: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", run: B.run === "ShiftLeft" ? "ShiftRight" : B.run === "ShiftRight" ? "ShiftLeft" : null }[action];
+      return !!((B[action] && k[B[action]]) || (alt && k[alt]));
     }
 
-    click() {
+    look(dx, dy) {
+      const P = this.player;
+      const ST = AI.settings || {};
+      const sens = 0.0022 * (ST.sensitivity || 1);
+      P.yaw -= dx * sens;
+      P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - dy * sens * (ST.invertY ? -1 : 1)));
+    }
+
+    click(ndc) {
       if (this.paused) return;
-      const t = this.pickRay();
+      const t = this.pickRay(ndc);
       this.emit("click", t);
     }
 
@@ -721,9 +1048,12 @@
     // ------------------------------------------------------------ frame
     tick(dt) {
       const P = this.player;
+      this.pollPad(dt);
+      if (this.contextLost) return;
       if (this.world) {
         let moving = false;
         if (!this.paused) moving = this.move(dt);
+        if (!this.attract) this.afterMove(dt, moving);
         if (this.attract) {
           const a = this.attract;
           a.t += dt;
@@ -763,7 +1093,9 @@
           }
         }
         // camera
-        const bob = P.mode === "chair" ? Math.sin(P.bob) * 0.006 : Math.sin(P.bob) * 0.025;
+        const ST = AI.settings || {};
+        const bobOn = ST.headBob !== false && !ST.reduceMotion;
+        const bob = !bobOn ? 0 : P.mode === "chair" ? Math.sin(P.bob) * 0.006 : Math.sin(P.bob) * 0.025;
         this.rig.position.set(P.x, P.y, P.z);
         this.rig.rotation.y = P.yaw;
         this.head.position.set(0, P.eyeY - P.y + (moving ? bob : 0), 0);
@@ -778,22 +1110,32 @@
           this.chairModel.children.forEach((ch, i) => { if (i < 30 && ch.geometry.type === "BoxGeometry" && ch.geometry.parameters.height > 0.5) ch.rotation.x = spin + (i % 6) * (Math.PI / 6); });
         }
         const tt = performance.now() / 1000;
+        const still = !!(AI.settings && AI.settings.reduceMotion);
         this.markers.children.forEach((m) => {
-          m.position.y = m.userData.y + Math.sin(tt * 2 + m.userData.x) * 0.04;
+          m.position.y = m.userData.y + (still ? 0 : Math.sin(tt * 2 + m.userData.x) * 0.04);
           const d = Math.hypot(m.position.x - P.x, m.position.z - P.z);
           m.material.opacity = Math.max(0, Math.min(1, 1.6 - d / 14, (d - 0.6) / 1.2));
         });
-        this.beacons.children.forEach((b) => { if (b.material.opacity < 0.5) b.material.opacity = 0.16 + Math.sin(tt * 2.5) * 0.06; });
+        this.beacons.children.forEach((b) => { if (b.material.opacity < 0.5) b.material.opacity = 0.16 + (still ? 0 : Math.sin(tt * 2.5) * 0.06); });
+        this.updateHighlight(tt);
+        if (AI.audio) AI.audio.update(dt, this);
+        this.emit("frame", dt);
         this.renderer.render(this.scene, this.camera);
       } else {
         this.renderer.clear();
       }
       this.frames++;
-      this.fpsTime += dt;
+      this.fpsTime += this.rawDt || dt;
       if (this.fpsTime > 1) {
         this.fps = this.frames / this.fpsTime;
         this.frames = 0;
         this.fpsTime = 0;
+        const el = document.getElementById("fps");
+        if (el) {
+          const on = !!(AI.settings && AI.settings.showFps);
+          el.hidden = !on;
+          if (on) el.textContent = `${Math.round(this.fps)} fps · ${(this.frameAvg * 1000).toFixed(1)} ms · ${Math.round(this.renderer.getPixelRatio() * 100)}% res`;
+        }
       }
     }
   }

@@ -17,15 +17,37 @@ The zoo and museum use real names, but their layouts, measurements and barriers 
 
 ## Controls
 
-| Action | Keys |
-| --- | --- |
-| Look | Mouse (click the view first). No mouse: **Q** and **E** turn, **R** and **F** look up and down. |
-| Move | **W A S D** or the arrow keys. **Shift** goes faster. |
-| Inspect, open a door, press a button | Point the crosshair at it and click, or press **Space** or **Enter**. |
-| Switch mode (practice and Phase 1) | **1** walk, **2** wheelchair, **3** low vision |
-| Checklist and "Go there" | **C** |
-| Help | **H** |
-| Free the mouse | **Esc** |
+| Action | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Look | Mouse (click the view first). No mouse: **Q** and **E** turn, **R** and **F** look up and down. | Right stick |
+| Move | **W A S D** or the arrow keys. **Shift** goes faster. | Left stick |
+| Inspect, open a door, press a button | Point the crosshair at it and click, or press **Space** or **Enter**. | **A** |
+| Switch mode (practice and Phase 1) | **1** walk, **2** wheelchair, **3** low vision | **LB** / **RB** |
+| Checklist and "Go there" | **C** | **Y** |
+| Controls | **H** | **X** |
+| Pause menu | **Esc** | **Start** |
+| Back / close | **Esc** | **B** |
+
+You can change every letter key in **Settings → Keys**. The help text in the game always shows your keys. In menus, a controller moves focus with the D-pad or left stick, and **left** and **right** change sliders. **Settings → Controller layout** can swap A and B, swap the sticks for left-handed play, or both.
+
+**Touch screens and tablets:** put your thumb on the left side of the screen and drag to move. Drag anywhere else to look around. Tap a door, a button or a **?** marker to use it. The **Menu** button opens the pause menu, and you can tap the mode buttons at the top.
+
+## Settings and saving
+
+Open **Settings** from the title screen or the pause menu. Changes save on this computer right away.
+
+- **Controls:** look speed, invert up and down, controller layout, and your own keys.
+- **Display:** graphics quality (Automatic, Low, Medium, High), field of view, text size (Normal, Large, Larger) and a frame-rate counter. On Automatic, the game lowers its resolution when frames slow down and raises it again when there's room.
+- **Motion:** head bob, and Reduce motion (no bobbing, no pulsing markers, short fades). If your computer is set to reduce motion, the game starts with this on.
+- **Sound:** main, effects and background volume, and captions for sounds, like [Door opens] or [Crossing signal chirps].
+
+The pause menu also has **Stuck? Go back to the start point**, **Restart** and **Quit**. Restart and Quit ask first. Switching to another tab pauses the game.
+
+Your inspection saves as you play. If you quit or close the tab, choose **Continue** on the title screen to pick up where you left off, in the same spot. After the inspection, Continue takes you back to your audit report and the visits. Your best score at each place is saved too, and the place list shows it.
+
+## Sound
+
+All sound is made in code. There are no sound files. You hear footsteps that change with the floor (tile, wood, carpet, grass, gravel), wheelchair wheels (louder on gravel), a cane tapping in low-vision mode, doors, push buttons, door openers, the crosswalk signal, the elevator chime, sea lions, birds and traffic outside, and a hollow echo in the zoo underpass. Sounds come from where things are: left, right, near or far.
 
 ## Play it
 
@@ -44,11 +66,15 @@ The zoo and museum use real names, but their layouts, measurements and barriers 
 | `js/loc-university.js` | University Square Apartments |
 | `js/loc-zoo.js` | Saint Louis Zoo |
 | `js/loc-museum.js` | Saint Louis Art Museum |
-| `js/app.js` | Game flow: screens, inspection, budget, encounters, report and wrap-up |
-| `js/engine.js` | First-person movement, collisions, and the wheelchair and low-vision modes |
+| `js/app.js` | Game flow: screens, inspection, budget, encounters, report, wrap-up, pause menu and settings |
+| `js/settings.js` | Settings, key choices and saved progress |
+| `js/audio.js` | Sound effects, background sound and captions, all made in code |
+| `js/engine.js` | First-person movement, collisions, the wheelchair and low-vision modes, the controller and graphics quality |
 | `js/world.js` | Building blocks for the 3D places: rooms, walls, doors, ramps, stairs, signs and people |
 | `js/textures.js` | Textures drawn in code (brick, wood, carpet, tactile domes and more) |
 | `vendor/three.min.js` | three.js r159, the 3D library (MIT License) |
+| `tests/` | Automated tests (see below) |
+| `QUALITY.md` | A quality checklist for the game, with the evidence for each item |
 
 ## Change the game
 
@@ -57,10 +83,36 @@ Each place is one file in `js/`. Every inspection spot is one block with its nam
 ## Accessibility
 
 - Every screen and panel is plain HTML with headings, labeled buttons and visible focus, and it works with a keyboard alone.
-- The 3D view can be played without a mouse, using the keys above.
+- The 3D view can be played without a mouse, using the keys above, or with a controller.
+- Keys can be changed. Text size, look speed, field of view, head bob, motion and every volume can be changed.
+- Sounds have captions.
 - Short messages are announced to screen readers.
 - Pass or barrier is never shown by color alone. There are always words and an icon.
 - Every screen and panel was checked with the axe accessibility checker (WCAG 2.1 A and AA rules plus best practices), with no violations.
+
+## Tests
+
+The `tests` folder drives the real game in a headless browser and checks it from end to end:
+
+| Test | What it checks |
+| --- | --- |
+| `smoke` | Every place, both phases, both visitors, with and without fixes, and every wrap-up screen, with no errors. Load time, and no memory growth after loading places again and again. |
+| `physics` | 37 checks: each barrier stops the wheelchair, each fix lets it through, walking can do what it should, falling out of the world puts you back on solid ground, and movement stays fast to compute. |
+| `systems` | Settings and saving, Continue, key changes, the pause menu, captions, sounds, the compass, HUD layout at three sizes, the hover outline, the controller and its layouts, touch controls, a graphics-card reset, switching tabs, blocked storage, and the screen shown when 3D graphics can't start. |
+| `a11y` | The axe accessibility checker (WCAG 2.1 A and AA plus best practices) on every screen and panel. |
+| `practice` | The practice room played with the keyboard alone. |
+| `visitors` | An autopilot plays Maya and Rosa through every place, with no fixes and with fixes. Every visit must play to its end, and with fixes, each visitor must reach her goal on her own. |
+
+To run them, you need [Node.js](https://nodejs.org). Then:
+
+```bash
+cd tests
+npm install
+npx playwright install chromium
+npm test
+```
+
+`npm run test:quick` skips the visitor autopilot, which is the slowest part. Results of the latest run are in `QUALITY.md`.
 
 ## Before presenting
 
