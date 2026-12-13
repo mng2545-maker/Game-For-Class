@@ -34,7 +34,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 12 | Movement math is cheap | Pass | Test: `physics` (well under 0.5 ms a frame) |
 | 13 | Automatic quality lowers the resolution when frames slow down and raises it when there's room | Pass | Test: `systems` checks the presets. Seen working in the test browser, where it dropped to 72%. |
 | 14 | Quality presets: Automatic, Low, Medium, High | Pass | Test: `systems` |
-| 15 | Holds 60 frames a second on a typical classroom laptop | Partial | Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2 to 3.7 ms of JavaScript and garbage collection 0.2 to 0.4% of the time. A few single frames took longer, up to 26.6 ms in the latest run. That is under the test's 33 ms limit but would show as one skipped frame at 60 fps. A profile showed those slow frames came from the test machine drawing with software on 4 shared cores, not from the game's code. The graphics load is small for built-in laptop graphics: at most 407 draw calls, 60,000 triangles and 58 MB of textures. See "Measured performance" below. Not yet timed on a real school laptop, because the test machine has no graphics chip. To make that quick, the game has a built-in speed test (**Settings → Test this computer**, tested in `systems` and `browsers`). It times real frames, including the graphics chip's work, at all three places and gives a plain verdict and a result to copy. |
+| 15 | Holds 60 frames a second on a typical classroom laptop | Partial | Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2 to 3.7 ms of JavaScript and garbage collection 0.2 to 0.4% of the time. A few single frames took longer, up to 26.6 ms in the measured run. That is under the test's 33 ms limit but would show as one skipped frame at 60 fps. A profile showed those slow frames came from the test machine drawing with software on 4 shared cores, not from the game's code. The graphics load is small for built-in laptop graphics: at most 407 draw calls, 60,000 triangles and 58 MB of textures. See "Measured performance" below. Not yet timed on a real school laptop, because the test machine has no graphics chip. To make that quick, the game has a built-in speed test (**Settings → Test this computer**, tested in `systems` and `browsers`). It times real frames, including the graphics chip's work, at all three places and gives a plain verdict and a result to copy. |
 
 ## 3. Controls
 
@@ -114,7 +114,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 
 ## Measured performance
 
-From the latest `perf` run, walking and looking all the way around at every inspection spot. "Logic" is the game's own work each frame and "submit" is handing the frame to the graphics card. Both are CPU time on the test machine, which draws with software, so a real graphics chip only makes the drawing faster.
+From a full `perf` run on December 13, 2026, walking and looking all the way around at every inspection spot. "Logic" is the game's own work each frame and "submit" is handing the frame to the graphics card. Both are CPU time on the test machine, which draws with software, so a real graphics chip only makes the drawing faster.
 
 | Place | Quality | Logic ms (typical / slowest 1 in 20) | Submit ms (typical / slowest 1 in 20) | Slowest frame ms | JavaScript ms a frame | Garbage collection | Draw calls | Triangles | Textures MB | Shaders |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ From the latest `perf` run, walking and looking all the way around at every insp
 | Zoo | High | 0.2 / 0.7 | 2.7 / 6.0 | 10.0 | 3.27 | 0.2% | 276 | 59,920 | 55.4 | 37 |
 | Art Museum | High | 0.3 / 0.7 | 2.8 / 6.1 | 16.6 | 3.72 | 0.2% | 296 | 35,018 | 57.7 | 39 |
 
-The slowest frame changes from run to run (15 ms in one run, 26.6 ms in this one) because the test machine draws with software and shares its cores. The typical and 1-in-20 numbers stay steady.
+The slowest frame changes from run to run (15 ms in an earlier run, 26.6 ms in this one) because the test machine draws with software and shares its cores. The typical and 1-in-20 numbers stay steady.
 
 Memory stays flat while you play: over 36 seconds of walking and turning, the page's script memory held at 13 MB and the count of shapes and textures didn't change.
 
