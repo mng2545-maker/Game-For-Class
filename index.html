@@ -3,16 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Star Catcher</title>
+  <title>Access Inspector</title>
+  <meta name="description" content="A two-phase accessibility game: inspect an apartment building, then walk through it as a visitor with a disability.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>Star Catcher</h1>
-    <p class="hint">Move with <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd> (or drag on touch screens). Catch stars, dodge rocks.</p>
-    <canvas id="game" width="480" height="640" aria-label="Star Catcher game"></canvas>
-    <p class="hint">Press <kbd>Space</kbd> or tap to start / restart.</p>
+  <a class="skip" href="#app">Skip to the game</a>
+  <header class="topbar">
+    <span class="brand">Access Inspector</span>
+    <div id="status" class="status" hidden></div>
+  </header>
+  <main id="app" tabindex="-1">
+    <noscript><p>This game needs JavaScript. Please turn it on in your browser and reload the page.</p></noscript>
   </main>
+  <div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <script src="data.js"></script>
+  <script src="art.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
