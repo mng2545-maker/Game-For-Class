@@ -1,0 +1,1024 @@
+"use strict";
+/*
+  Game flow: title, CHEC 101, practice, choosing a place, the inspection
+  (Phase 1), the visitors (Phase 2) and the wrap-up screens.
+*/
+(function () {
+  const AI = window.AI;
+  const T = AI.TEXT;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+  const LOC_ORDER = ["university", "zoo", "museum"];
+
+  let E;
+  const S = {
+    screen: "title",
+    phase: null, // practice | p1 | p2
+    loc: null,
+    fixes: {},
+    insp: {},
+    visitor: null,
+    run: null,
+    results: {},
+    who: {},
+    practice: null,
+    finished: {},
+    slide: 0,
+    end: 0,
+  };
+  AI.state = S;
+
+  // ================================================================ helpers
+  const spotsOf = () => (S.loc ? S.loc.spots : []);
+  const spotById = (id) => spotsOf().find((s) => s.id === id);
+  const fixOf = (spot) => spot.fixes.find((f) => f.id === S.fixes[spot.id]) || null;
+  const isFixed = (id) => {
+    const s = spotById(id);
+    const f = s && fixOf(s);
+    return !!(f && f.works);
+  };
+  const spent = () => spotsOf().reduce((t, s) => t + ((fixOf(s) || {}).cost || 0), 0);
+  const budgetLeft = () => T.budget - spent();
+  const inspected = (s) => S.insp[s.id] && S.insp[s.id].answer;
+  const rightCall = (s) => {
+    const f = fixOf(s);
+    if (s.barrier) return !!(f && (f.works || (f.id === "report" && s.who === "city")));
+    return !f || f.cost === 0;
+  };
+  const points = () =>
+    spotsOf().reduce((t, s) => {
+      const st = S.insp[s.id];
+      if (!st || !st.answer) return t;
+      return t + (st.correct ? 10 : 0) + (rightCall(s) ? 10 : 0);
+    }, 0);
+  const ownerName = () => (S.loc ? S.loc.owner : "the owner");
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+  function toast(text, kind = "good", ms = 5200) {
+    const box = $("#toasts");
+    const t = document.createElement("div");
+    t.className = "toast " + kind;
+    t.textContent = text;
+    box.appendChild(t);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => t.remove(), ms);
+  }
+
+  // ================================================================ screens
+  function showScreen(html, o = {}) {
+    closePanel(true);
+    const sc = $("#screen");
+    sc.className = o.solid ? "solid" : "";
+    sc.innerHTML = `<div class="wrap">${html}</div>`;
+    sc.hidden = false;
+    sc.scrollTop = 0;
+    $("#hud").hidden = true;
+    E.paused = true;
+    E.releaseLock();
+    const h = sc.querySelector("h1, h2");
+    if (h) {
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    }
+  }
+
+  function enter3D() {
+    $("#screen").hidden = true;
+    $("#hud").hidden = false;
+    E.attract = null;
+    E.paused = false;
+    E.keys = {};
+    updateHUD();
+    E.requestLock();
+    $("#view").focus && $("#view").focus();
+  }
+
+  function openPanel(html, cls = "") {
+    const p = $("#panel");
+    p.className = cls;
+    p.innerHTML = html;
+    p.hidden = false;
+    E.paused = true;
+    E.keys = {};
+    E.releaseLock();
+    $("#prompt").textContent = "";
+    const h = p.querySelector("h2");
+    if (h) {
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    }
+  }
+
+  function closePanel(silent) {
+    const p = $("#panel");
+    if (p.hidden) return;
+    p.hidden = true;
+    p.innerHTML = "";
+    if (silent) return;
+    E.paused = false;
+    E.requestLock();
+    updateHUD();
+  }
+
+  // ================================================================ title
+  function backdrop(id) {
+    const loc = AI.LOCATIONS[id];
+    E.load(loc, { fixes: {} });
+    const a = loc.attract;
+    E.place(a.cx, a.cz, 0);
+    E.setMode("walk");
+    E.setMarkers([]);
+    E.setBeacon(null);
+    E.attract = { ...a, t: 0 };
+  }
+
+  function showTitle() {
+    S.phase = null;
+    backdrop("university");
+    showScreen(`
+      <div class="title-block">
+        <p class="kicker">A CHEC accessibility game</p>
+        <h1>${esc(T.title)}</h1>
+        <p class="tagline">${esc(T.tagline)}</p>
+        <div class="row">
+          <button class="primary" data-act="slides">Start with CHEC 101</button>
+          <button data-act="select">Skip to choosing a place</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top:2.5rem">
+        <h2 style="font-size:1.1rem">How to play</h2>
+        <ul class="controls">
+          <li><strong>Look:</strong> move the mouse (click the view first). No mouse: <kbd>Q</kbd> <kbd>E</kbd> turn, <kbd>R</kbd> <kbd>F</kbd> look up and down.</li>
+          <li><strong>Move:</strong> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys. Hold <kbd>Shift</kbd> to go faster.</li>
+          <li><strong>Inspect or open:</strong> point at it and click.</li>
+          <li><strong>Try it yourself:</strong> <kbd>1</kbd> walk, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision.</li>
+          <li><strong>Checklist:</strong> <kbd>C</kbd> shows every spot. You can jump to each one from there.</li>
+          <li><strong>Free the mouse:</strong> <kbd>Esc</kbd>.</li>
+        </ul>
+      </div>
+      <p class="small">${esc(T.costNote)}</p>
+      <p class="small">${esc(T.aiCredit)}</p>
+      <p class="small"><button data-act="sources" style="min-height:40px;font-size:0.85rem">Sources</button></p>
+    `);
+  }
+
+  // ================================================================ CHEC 101
+  const ART = {
+    people: `<svg viewBox="0 0 200 160" aria-hidden="true"><rect width="200" height="160" rx="14" fill="#1d2633"/>${[0, 1, 2, 3, 4].map((i) => `<circle cx="${30 + i * 35}" cy="62" r="12" fill="${i === 2 ? "#ffd54a" : "#8fc1ff"}"/><rect x="${20 + i * 35}" y="78" width="20" height="40" rx="8" fill="${i === 2 ? "#ffd54a" : "#8fc1ff"}"/>`).join("")}<text x="100" y="145" fill="#fff" font-size="15" text-anchor="middle" font-family="Arial" font-weight="700">19 million</text></svg>`,
+    law: `<svg viewBox="0 0 200 160" aria-hidden="true"><rect width="200" height="160" rx="14" fill="#1d2633"/><rect x="55" y="25" width="90" height="115" rx="6" fill="#f6f4ef"/>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<rect x="67" y="${40 + i * 13}" width="${i % 3 ? 66 : 50}" height="5" fill="#9aa3ad"/>`).join("")}<text x="100" y="20" fill="#ffd54a" font-size="15" text-anchor="middle" font-family="Arial" font-weight="700">ADA 1990</text></svg>`,
+    door: `<svg viewBox="0 0 200 160" aria-hidden="true"><rect width="200" height="160" rx="14" fill="#1d2633"/><rect x="40" y="25" width="70" height="120" fill="#6b4a30"/><rect x="48" y="25" width="54" height="120" fill="#0f1114"/><line x1="48" y1="86" x2="102" y2="86" stroke="#ffd54a" stroke-width="4"/><text x="75" y="80" fill="#ffd54a" font-size="16" text-anchor="middle" font-family="Arial" font-weight="700">32 in</text><circle cx="152" cy="70" r="14" fill="#8fc1ff"/><circle cx="152" cy="118" r="22" fill="none" stroke="#8fc1ff" stroke-width="6"/><rect x="140" y="86" width="22" height="26" fill="#8fc1ff"/></svg>`,
+    check: `<svg viewBox="0 0 200 160" aria-hidden="true"><rect width="200" height="160" rx="14" fill="#1d2633"/><rect x="50" y="20" width="100" height="125" rx="8" fill="#f6f4ef"/>${[0, 1, 2, 3].map((i) => `<rect x="62" y="${36 + i * 26}" width="16" height="16" rx="3" fill="none" stroke="#111" stroke-width="3"/>${i !== 2 ? `<path d="M64 ${44 + i * 26} l5 5 l9 -11" stroke="#2e7d32" stroke-width="4" fill="none"/>` : `<path d="M64 ${38 + i * 26} l12 12 M76 ${38 + i * 26} l-12 12" stroke="#c62828" stroke-width="4"/>`}<rect x="86" y="${41 + i * 26}" width="52" height="6" fill="#9aa3ad"/>`).join("")}</svg>`,
+    two: `<svg viewBox="0 0 200 160" aria-hidden="true"><rect width="200" height="160" rx="14" fill="#1d2633"/><rect x="18" y="28" width="76" height="104" rx="8" fill="#3a6ea5"/><text x="56" y="90" fill="#fff" font-size="22" text-anchor="middle" font-family="Arial" font-weight="700">M</text><text x="56" y="114" fill="#fff" font-size="12" text-anchor="middle" font-family="Arial">46 items</text><rect x="106" y="28" width="76" height="104" rx="8" fill="#7a3fa0"/><text x="144" y="90" fill="#fff" font-size="22" text-anchor="middle" font-family="Arial" font-weight="700">LV</text><text x="144" y="114" fill="#fff" font-size="12" text-anchor="middle" font-family="Arial">31 items</text></svg>`,
+    tools: `<svg viewBox="0 0 200 160" aria-hidden="true"><rect width="200" height="160" rx="14" fill="#1d2633"/>${toolIcon("tape").replace("<svg", '<svg x="20" y="20" width="60" height="60"')}${toolIcon("force").replace("<svg", '<svg x="120" y="20" width="60" height="60"')}${toolIcon("light").replace("<svg", '<svg x="20" y="85" width="60" height="60"')}${toolIcon("angle").replace("<svg", '<svg x="120" y="85" width="60" height="60"')}</svg>`,
+    steps: `<svg viewBox="0 0 200 160" aria-hidden="true"><rect width="200" height="160" rx="14" fill="#1d2633"/><path d="M30 120 C 60 40, 120 140, 170 50" stroke="#ffd54a" stroke-width="5" fill="none" stroke-dasharray="10 8"/><circle cx="30" cy="120" r="10" fill="#8fc1ff"/><circle cx="170" cy="50" r="10" fill="#7bd88f"/></svg>`,
+  };
+
+  function toolIcon(t) {
+    const s = 'stroke="#ffd54a" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+    const icons = {
+      tape: `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="14" width="34" height="34" rx="8" ${s}/><circle cx="25" cy="31" r="7" ${s}/><path d="M42 40 H58 V48 H42" ${s}/></svg>`,
+      force: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 V14" ${s}/><rect x="20" y="14" width="24" height="28" rx="6" ${s}/><path d="M32 22 V34" ${s}/><path d="M32 42 V48 a7 7 0 1 1 -7 7" ${s}/></svg>`,
+      light: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="11" ${s}/>${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4; return `<path d="M${32 + Math.cos(a) * 18} ${32 + Math.sin(a) * 18} L${32 + Math.cos(a) * 26} ${32 + Math.sin(a) * 26}" ${s}/>`; }).join("")}</svg>`,
+      angle: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 54 H56 L8 22 Z" ${s}/><path d="M22 54 a14 14 0 0 0 -3 -10" ${s}/></svg>`,
+      timer: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="36" r="20" ${s}/><path d="M32 36 V24 M26 8 H38 M32 8 V16" ${s}/></svg>`,
+      look: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 32 C 16 16, 48 16, 58 32 C 48 48, 16 48, 6 32 Z" ${s}/><circle cx="32" cy="32" r="8" ${s}/></svg>`,
+    };
+    return icons[t];
+  }
+
+  function showSlide() {
+    const n = AI.SLIDES.length, sl = AI.SLIDES[S.slide];
+    showScreen(`
+      <p class="kicker">CHEC 101 · ${S.slide + 1} of ${n}</p>
+      <div class="card">
+        <div class="slide">
+          <div>
+            <h1 style="font-size:2rem">${esc(sl.title)}</h1>
+            <ul>${sl.body.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+          </div>
+          ${ART[sl.art] || ""}
+        </div>
+      </div>
+      <div class="endnav">
+        <div class="row">
+          <button data-act="slideBack">${S.slide ? "Back" : "Title screen"}</button>
+          <div class="dots" aria-hidden="true">${AI.SLIDES.map((_, i) => `<span class="${i === S.slide ? "on" : ""}"></span>`).join("")}</div>
+        </div>
+        <div class="row">
+          <button data-act="practice">Skip to practice</button>
+          <button class="primary" data-act="slideNext">${S.slide < n - 1 ? "Next" : "Start the practice room"}</button>
+        </div>
+      </div>
+    `, { solid: true });
+  }
+
+  // ================================================================ load a place
+  function loadLoc(id, phase) {
+    S.loc = AI.LOCATIONS[id];
+    S.phase = phase;
+    rebuild(false);
+  }
+
+  function rebuild(keepDoors) {
+    const loc = S.loc;
+    const measures = loc.spots.filter((s) => S.insp[s.id] && S.insp[s.id].tool && s.measure && S.phase !== "p2").map((s) => s.measure);
+    const W = E.load(loc, { fixes: S.fixes, keepDoors, phase: S.phase, visitor: S.visitor, app: API, showMeasures: measures });
+    // inspection targets
+    for (const s of loc.spots) {
+      W.pick(s.hit, {
+        type: "spot", id: s.id,
+        enabled: () => S.phase === "p1" || S.phase === "practice",
+        bias: () => (inspected(s) ? -0.8 : 0.3),
+      });
+      // visitor triggers
+      if (s.zone) {
+        const zs = Array.isArray(s.zone) ? { maya: s.zone, rosa: s.zone } : s.zone;
+        for (const who of ["maya", "rosa"]) if (zs[who]) W.zone(...zs[who], "spot:" + s.id, { spot: s.id, who });
+      }
+    }
+    if (loc.visitors)
+      for (const who of ["maya", "rosa"])
+        (loc.visitors[who].objectives || []).forEach((o, i) => {
+          if (o.zone) W.zone(...o.zone, "obj:" + who + i, { obj: o.id, who, y: o.y });
+        });
+    refreshMarkers();
+    return W;
+  }
+
+  function refreshMarkers() {
+    if (S.phase !== "p1" && S.phase !== "practice") return E.setMarkers([]);
+    E.setMarkers(
+      spotsOf().map((s) => ({
+        id: s.id, x: s.pos[0], y: s.pos[1], z: s.pos[2],
+        state: !inspected(s) ? "new" : S.insp[s.id].answer === "no" ? "barrier" : "done",
+      }))
+    );
+  }
+
+  // The API location files can call from their click targets and zones.
+  const API = {
+    toast,
+    isFixed,
+    get phase() { return S.phase; },
+    get visitor() { return S.visitor; },
+    resolved: (id) => !!(S.run && S.run.resolved[id]),
+    meet: (id) => meet(spotById(id)),
+    objDone: (id) => objDone(id),
+    get E() { return E; },
+  };
+
+  // ================================================================ practice
+  function startPractice() {
+    S.fixes = {};
+    S.insp = {};
+    loadLoc("practice", "practice");
+    const st = S.loc.start.inspector;
+    S.practice = { step: 0, look: 0 };
+    E.place(st.x, st.z, st.yaw);
+    E.setMode("walk");
+    practiceStep();
+    enter3D();
+  }
+
+  function practiceStep() {
+    const P = S.practice, steps = S.loc.steps;
+    const step = steps[P.step];
+    E.setBeacon(step.beacon || null);
+    updateHUD();
+    if (step.id === "done") {
+      toast("Practice done! You measured, scored and tried the space yourself.", "good");
+      setTimeout(() => {
+        if (S.phase === "practice")
+          openPanel(`
+            <h2 id="panel-title">You're ready</h2>
+            <p>You measured a doorway, scored it against the CHEC, and found out for yourself why 2 inches matter.</p>
+            <p>Next, choose a real place to inspect. You'll have a $5,000 budget to fix what you find. Then you'll go through the place as Maya and as Rosa.</p>
+            <div class="panel-foot"><button data-act="keepPracticing">Keep practicing</button><button class="primary" data-act="select">Choose a place</button></div>`, "center");
+      }, 900);
+    }
+  }
+
+  function practiceCheck(ev, data) {
+    if (S.phase !== "practice" || !S.practice) return;
+    const P = S.practice, step = S.loc.steps[P.step];
+    if (!step) return;
+    let done = false;
+    switch (step.id) {
+      case "look": done = ev === "look"; break;
+      case "walk": done = ev === "zone" && data === "p_circle"; break;
+      case "inspect": done = ev === "inspected" && data === "p_door30"; break;
+      case "chair": done = ev === "mode" && data === "chair"; break;
+      case "try30": done = (ev === "message" && data === "narrow") || (ev === "zone" && data === "p_through30"); break;
+      case "go36": done = ev === "zone" && data === "p_through36" && E.player.mode === "chair"; break;
+      case "lowvision": done = ev === "mode" && data === "lowvision"; break;
+      case "light": done = ev === "inspected" && data === "p_light"; break;
+      case "ramps": done = ev === "zone" && data === "p_platform"; break;
+    }
+    if (done) {
+      if (step.id === "try30") toast(isFixed("p_door30") ? "With the fix, the doorway is wide enough. You roll through." : "30 inches is too narrow for a wheelchair. That's why the CHEC asks for at least 32.", "info");
+      if (step.id === "go36") toast("36 inches: plenty of room. You roll right through.", "good");
+      if (step.id === "lowvision") toast("Low vision is different for everyone. Here it's blurry, with weak contrast, and dim light makes it worse.", "info", 7000);
+      if (step.id === "ramps") toast("The 1:12 ramp works. The 1:8 ramp is too steep to push up.", "good");
+      P.step++;
+      practiceStep();
+    }
+  }
+
+  // ================================================================ choose a place
+  const PICS = {
+    university: `<svg class="pic" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="300" height="150" fill="#8fbbe3"/><rect x="40" y="30" width="220" height="100" fill="#9c4a32"/>${[0, 1, 2].map((r) => [0, 1, 2, 3, 4, 5].map((c) => `<rect x="${55 + c * 35}" y="${40 + r * 26}" width="18" height="16" fill="#2a3644"/>`).join("")).join("")}<rect x="125" y="100" width="50" height="30" fill="#cfe6ee"/><rect x="0" y="130" width="300" height="20" fill="#bdb9b0"/></svg>`,
+    zoo: `<svg class="pic" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="300" height="150" fill="#9ccbe8"/><rect y="95" width="300" height="55" fill="#4f7a35"/><path d="M0 120 Q150 80 300 120 V150 H0Z" fill="#c8b79a"/>${[30, 80, 220, 270].map((x) => `<rect x="${x - 3}" y="60" width="6" height="40" fill="#5b4636"/><circle cx="${x}" cy="55" r="22" fill="#3f6b2f"/>`).join("")}<rect x="120" y="55" width="60" height="45" fill="#7d6a52"/><rect x="128" y="45" width="44" height="12" fill="#f6f4ef"/></svg>`,
+    museum: `<svg class="pic" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="300" height="150" fill="#a9c7e3"/><rect x="50" y="40" width="200" height="75" fill="#d9cfbd"/><path d="M40 40 L150 12 L260 40Z" fill="#cbbfa9"/>${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="${78 + i * 29}" y="48" width="10" height="60" fill="#efe8da"/>`).join("")}${[0, 1, 2, 3].map((i) => `<rect x="${60 - i * 6}" y="${115 + i * 9}" width="${180 + i * 12}" height="9" fill="#bfb6a6"/>`).join("")}</svg>`,
+  };
+
+  function showSelect() {
+    S.phase = null;
+    if (!E.world || !E.attract) backdrop("university");
+    showScreen(`
+      <p class="kicker">Choose a place</p>
+      <h1>Where will you inspect?</h1>
+      <p>Each place has its own barriers, a $5,000 budget, and the same two visitors: Maya and Rosa.</p>
+      <div class="places">
+        ${LOC_ORDER.filter((id) => AI.LOCATIONS[id]).map((id) => {
+          const L = AI.LOCATIONS[id];
+          return `<button class="place" data-act="brief" data-arg="${id}">
+            ${PICS[id]}
+            <span class="txt">
+              <span class="name">${esc(L.name)}</span>
+              <span class="where">${esc(L.where)}</span>
+              <span class="blurb">${esc(L.blurb)}</span>
+              <span class="meta">${L.spots.length} spots · ${esc(L.lists)}${S.finished[id] ? ' · <span class="done">Done ✓</span>' : ""}</span>
+            </span>
+          </button>`;
+        }).join("")}
+      </div>
+      <p class="note">${esc(T.disclaimer)}</p>
+      <div class="endnav"><button data-act="title">Title screen</button><button data-act="practice">Practice room</button></div>
+    `);
+  }
+
+  function showBrief(id) {
+    const L = AI.LOCATIONS[id];
+    showScreen(`
+      <p class="kicker">Phase 1 · You are the inspector</p>
+      <h1>${esc(L.name)}</h1>
+      <div class="card">
+        <p>${esc(L.brief)}</p>
+        <ul>
+          <li>Find all <strong>${L.spots.length}</strong> yellow <strong>?</strong> markers. Point at each one and click to inspect it.</li>
+          <li>Pick the right tool, then score the spot against its CHEC item: does it pass, or is it a barrier?</li>
+          <li>Decide what to fix. You have <strong>${money(T.budget)}</strong>. Some fixes cost nothing.</li>
+          <li>Press <kbd>2</kbd> to try any spot in a wheelchair, or <kbd>3</kbd> to see it with low vision.</li>
+          <li>Press <kbd>C</kbd> for your checklist. When every spot is done, finish the inspection there.</li>
+        </ul>
+        <p class="small">${esc(T.costNote)}</p>
+      </div>
+      <p class="note">${esc(T.disclaimer)}</p>
+      <div class="endnav"><button data-act="select">Back</button><button class="primary" data-act="startP1" data-arg="${id}">Start inspecting</button></div>
+    `);
+  }
+
+  // ================================================================ Phase 1
+  function startP1(id) {
+    S.fixes = {};
+    S.insp = {};
+    S.who = {};
+    S.results = {};
+    S.visitor = null;
+    loadLoc(id, "p1");
+    const st = S.loc.start.inspector;
+    E.place(st.x, st.z, st.yaw);
+    E.setMode("walk");
+    E.setBeacon(null);
+    enter3D();
+    toast(`Welcome to ${S.loc.name}. Look for the yellow ? markers.`, "info");
+  }
+
+  function inspectPanel(spot) {
+    const st = S.insp[spot.id] || (S.insp[spot.id] = { tool: false, tried: [], answer: null, correct: null });
+    const chosen = S.fixes[spot.id] || null;
+    let h = `<h2 id="panel-title">${esc(spot.name)}</h2>
+      <p class="sub">${esc(spot.group)}${spot.audit ? ' · <span class="tag">From my real audit</span>' : ""}</p>
+      <p>${esc(spot.see)}</p>
+      <h3>1. Measure it</h3>`;
+    if (!st.tool) {
+      h += `<p>Which tool do you need?</p><div class="tools">${AI.TOOL_ORDER.map((t) => {
+        const tried = st.tried.includes(t);
+        return `<button data-act="tool" data-arg="${t}" class="${tried ? "tried" : ""}" ${tried ? 'aria-disabled="true"' : ""}>${toolIcon(t)}<span>${esc(AI.TOOLS[t].name)}</span><small>${esc(AI.TOOLS[t].does)}</small></button>`;
+      }).join("")}</div>`;
+      if (st.wrong) h += `<p class="feedback wrong" role="status">${esc(st.wrong)}</p>`;
+    } else {
+      h += `<div class="reading"><span class="tool">${esc(AI.TOOLS[spot.tool].name)}</span><strong>${esc(spot.reading)}</strong><p>${esc(spot.readingText)}</p></div>`;
+      if (spot.tryIt) h += `<p class="try">Try it yourself: ${esc(spot.tryIt)}</p>`;
+      h += `<h3>2. Check it against the CHEC</h3>${spot.checklist.map((c) => `<blockquote><strong>${esc(c.id)}</strong>${esc(c.text)}</blockquote>`).join("")}`;
+      if (!st.answer) {
+        h += `<p>Does it pass?</p><div class="row"><button data-act="answer" data-arg="yes">Yes, it passes</button><button data-act="answer" data-arg="no">No, it's a barrier</button></div>`;
+      } else {
+        const why = spot.why || (spot.barrier ? `The reading, ${spot.reading}, doesn't meet this item.` : `The reading, ${spot.reading}, meets this item.`);
+        h += `<p class="feedback ${st.correct ? "" : "wrong"}" role="status"><strong>${st.correct ? "Right." : "Not quite."}</strong> ${spot.barrier ? "It's a barrier." : "It passes."} ${esc(why)}</p>`;
+        h += `<h3>3. ${spot.barrier ? "Fix it?" : "Change anything?"}</h3>
+          <p>Budget left: <strong>${money(budgetLeft())}</strong></p>
+          <div class="fixes">${spot.fixes.map((f) => {
+            const pressed = chosen === f.id || (!chosen && f.id === "none");
+            const afford = f.cost <= budgetLeft() + ((fixOf(spot) || {}).cost || 0);
+            return `<button data-act="fix" data-arg="${f.id}" aria-pressed="${pressed}" ${afford ? "" : 'aria-disabled="true"'}>
+              <span class="lbl">${esc(f.label)}${f.note ? `<small>${esc(f.note)}</small>` : ""}${!afford ? "<small>Not enough budget left</small>" : ""}</span>
+              <span class="cost">${f.cost ? money(f.cost) : "$0"}</span></button>`;
+          }).join("")}</div>`;
+        if (spot.affects && spot.barrier) h += `<p class="small">Affects ${spot.affects.map((w) => AI.VISITORS[w].name).join(" and ")} in Phase 2.</p>`;
+      }
+    }
+    h += `<div class="panel-foot"><button class="primary" data-act="closePanel">${st.answer ? "Done" : "Close"}</button></div>`;
+    const scroll = $("#panel").hidden ? 0 : $("#panel").scrollTop;
+    openPanel(h);
+    $("#panel").dataset.spot = spot.id;
+    if (scroll) $("#panel").scrollTop = scroll;
+  }
+
+  function chooseTool(t) {
+    const spot = spotById($("#panel").dataset.spot);
+    const st = S.insp[spot.id];
+    if (st.tried.includes(t)) return;
+    if (t === spot.tool) {
+      st.tool = true;
+      st.wrong = null;
+      if (spot.measure) rebuildKeep();
+    } else {
+      st.tried.push(t);
+      st.wrong = `The ${AI.TOOLS[t].name.toLowerCase()} tells you ${AI.TOOLS[t].does.toLowerCase().replace(/^how/, "how")}. That won't answer this one. Try another tool.`;
+      if (t === "look") st.wrong = "Looking alone won't give you a number for this item. Try a measuring tool.";
+    }
+    inspectPanel(spot);
+    const focusTarget = st.tool ? $('#panel [data-act="answer"]') : $(`#panel [data-act="tool"]:not([aria-disabled])`);
+    if (focusTarget) focusTarget.focus();
+  }
+
+  function answer(a) {
+    const spot = spotById($("#panel").dataset.spot);
+    const st = S.insp[spot.id];
+    if (st.answer) return;
+    st.answer = a;
+    st.correct = (a === "no") === spot.barrier;
+    inspectPanel(spot);
+    refreshMarkers();
+    updateHUD();
+    practiceCheck("inspected", spot.id);
+    const fb = $("#panel .feedback");
+    if (fb) fb.scrollIntoView({ block: "nearest" });
+  }
+
+  function chooseFix(id) {
+    const spot = spotById($("#panel").dataset.spot);
+    const f = spot.fixes.find((x) => x.id === id);
+    const cur = fixOf(spot);
+    if (f.cost > budgetLeft() + (cur ? cur.cost : 0)) return;
+    if (id === "none") delete S.fixes[spot.id];
+    else S.fixes[spot.id] = id;
+    rebuildKeep();
+    inspectPanel(spot);
+    if (f.works) toast(`${f.label}: done.`, "good", 3000);
+    const btn = $(`#panel [data-act="fix"][data-arg="${id}"]`);
+    if (btn) btn.focus();
+  }
+
+  function rebuildKeep() {
+    const P = E.player;
+    const keep = { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch };
+    rebuild(true);
+    Object.assign(P, keep);
+    E.unstick();
+  }
+
+  function checklistPanel() {
+    const groups = [];
+    for (const s of spotsOf()) {
+      let g = groups.find((x) => x.name === s.group);
+      if (!g) groups.push((g = { name: s.group, spots: [] }));
+      g.spots.push(s);
+    }
+    const all = spotsOf().every(inspected);
+    const n = spotsOf().filter(inspected).length;
+    let h = `<h2 id="panel-title">Checklist: ${esc(S.loc.name)}</h2>
+      <p class="sub">${n} of ${spotsOf().length} inspected · ${money(budgetLeft())} left</p>`;
+    for (const g of groups) {
+      h += `<h3>${esc(g.name)}</h3>`;
+      for (const s of g.spots) {
+        const st = S.insp[s.id];
+        const cls = !inspected(s) ? "new" : st.answer === "no" ? "bar" : "ok";
+        const sym = { new: "?", bar: "!", ok: "✓" }[cls];
+        const f = fixOf(s);
+        const sub = !inspected(s) ? "Not inspected yet" : `You said: ${st.answer === "no" ? "barrier" : "passes"}${f ? " · " + f.label + " (" + money(f.cost) + ")" : ""}`;
+        h += `<div class="check-row"><span class="st ${cls}" aria-hidden="true">${sym}</span>
+          <span>${esc(s.name)}<small>${esc(sub)}</small></span>
+          <span class="row">${inspected(s) ? `<button data-act="reopen" data-arg="${s.id}">Notes</button>` : ""}<button data-act="goto" data-arg="${s.id}">Go there</button></span></div>`;
+      }
+    }
+    if (S.phase === "p1")
+      h += `<div class="panel-foot"><button data-act="closePanel">Keep inspecting</button>
+        <button class="primary" data-act="finishP1" ${all ? "" : 'aria-disabled="true"'}>Finish inspection</button></div>
+        ${all ? "" : '<p class="small" style="text-align:right">Inspect every spot to finish.</p>'}`;
+    else h += `<div class="panel-foot"><button class="primary" data-act="closePanel">Close</button></div>`;
+    openPanel(h);
+  }
+
+  function gotoSpot(id) {
+    const s = spotById(id);
+    closePanel(true);
+    const g = s.goto || [s.pos[0], s.pos[2] + 2.5, 0, 0];
+    E.teleport(g[0], g[1], g[2], () => {
+      E.player.pitch = g[3] || 0;
+    });
+    E.paused = false;
+    E.requestLock();
+    updateHUD();
+  }
+
+  // ================================================================ Phase 1 report
+  function checScores() {
+    const lists = { M: { before: 0, after: 0, total: 0 }, LV: { before: 0, after: 0, total: 0 } };
+    for (const s of spotsOf())
+      for (const c of s.checklist) {
+        const k = c.id.includes("-LV") ? "LV" : "M";
+        lists[k].total++;
+        if (!s.barrier) lists[k].before++;
+        if (!s.barrier || isFixed(s.id)) lists[k].after++;
+      }
+    return lists;
+  }
+
+  function showReport() {
+    const L = S.loc;
+    const sc = checScores();
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+    const block = (k, label) => {
+      const x = sc[k];
+      if (!x.total) return "";
+      return `<div><span class="small">${label}, items in this game</span>
+        <strong>${pct(x.before, x.total)} → ${pct(x.after, x.total)}</strong>
+        <span class="small">Before fixes: ${x.before} of ${x.total} Yes. After: ${x.after} of ${x.total}.</span>
+        <div class="bar before"><span style="width:${pct(x.before, x.total)}%"></span></div>
+        <div class="bar"><span style="width:${pct(x.after, x.total)}%"></span></div></div>`;
+    };
+    const pos = spotsOf().filter((s) => !s.barrier);
+    const bars = spotsOf().filter((s) => s.barrier);
+    const right = spotsOf().filter((s) => S.insp[s.id] && S.insp[s.id].correct).length;
+    showScreen(`
+      <p class="kicker noprint">Phase 1 complete</p>
+      <h1>Audit report: ${esc(L.name)}</h1>
+      <p class="small">${esc(L.where)} · Inspector points: <strong>${points()}</strong> of ${spotsOf().length * 20} · You scored ${right} of ${spotsOf().length} spots correctly · Spent ${money(spent())} of ${money(T.budget)}</p>
+      <div class="card"><h2>CHEC score</h2>
+        <p>The CHEC scores each item Yes (1 point) or No (0 points), then turns the total into a score out of 100.</p>
+        <div class="score">${block("M", "CHEC-M (mobility)")}${block("LV", "CHEC-LV (low vision)")}</div>
+      </div>
+      <div class="card"><h2>Positives</h2><ul>${pos.map((s) => `<li><strong>${esc(s.name)}:</strong> ${esc(s.reading)}. ${esc(s.checklist.map((c) => c.id).join(", "))} <span class="yes">Yes</span></li>`).join("")}</ul></div>
+      <div class="card"><h2>Barriers</h2>
+        <table><thead><tr><th>Barrier</th><th>Measured</th><th>CHEC item</th><th>Your fix</th></tr></thead><tbody>
+        ${bars.map((s) => { const f = fixOf(s); return `<tr><td>${esc(s.name)}${s.audit ? ' <span class="tag">Real audit</span>' : ""}</td><td>${esc(s.reading)}</td><td>${esc(s.checklist.map((c) => c.id).join(", "))}</td><td>${f ? `${esc(f.label)} (${money(f.cost)})${f.works ? "" : ' <span class="no">does not remove the barrier</span>'}` : '<span class="no">Not fixed</span>'}</td></tr>`; }).join("")}
+        </tbody></table>
+        ${spotsOf().some((s) => S.insp[s.id] && !S.insp[s.id].correct) ? `<p class="small">You scored some spots wrong: ${spotsOf().filter((s) => S.insp[s.id] && !S.insp[s.id].correct).map((s) => esc(s.name)).join(", ")}.</p>` : ""}
+      </div>
+      <div class="card"><h2>Suggestions</h2><ul>
+        ${bars.filter((s) => !isFixed(s.id)).map((s) => { const c = s.fixes.filter((f) => f.works).sort((a, b) => a.cost - b.cost)[0]; return c ? `<li><strong>${esc(s.name)}:</strong> ${esc(c.label)} (${money(c.cost)})</li>` : ""; }).join("") || "<li>You fixed every barrier you could.</li>"}
+      </ul></div>
+      <div class="card noprint"><h2>Your insight</h2><label for="insight">What surprised you? Write a sentence or two for your own audit.</label><textarea id="insight"></textarea></div>
+      <div class="endnav noprint"><button data-act="print">Print this report</button><button class="primary" data-act="p2intro" data-arg="maya">Next: meet the visitors</button></div>
+    `, { solid: true });
+  }
+
+  // ================================================================ Phase 2
+  const AVATAR = {
+    maya: `<svg viewBox="0 0 150 150" aria-hidden="true"><rect width="150" height="150" rx="16" fill="#203247"/><circle cx="72" cy="40" r="17" fill="#c68a5e"/><path d="M55 36 q17 -26 34 0 q-4 -14 -17 -15 q-13 1 -17 15z" fill="#2b1d14"/><rect x="58" y="57" width="28" height="36" rx="10" fill="#e05d5d"/><rect x="60" y="88" width="40" height="12" rx="5" fill="#2f3e57"/><rect x="92" y="96" width="12" height="28" rx="5" fill="#2f3e57"/><circle cx="66" cy="112" r="28" fill="none" stroke="#c9ced3" stroke-width="6"/><circle cx="66" cy="112" r="4" fill="#c9ced3"/><circle cx="110" cy="132" r="6" fill="#1f2124"/></svg>`,
+    rosa: `<svg viewBox="0 0 150 150" aria-hidden="true"><rect width="150" height="150" rx="16" fill="#2f2440"/><circle cx="70" cy="38" r="17" fill="#e0b48f"/><path d="M52 38 q18 -32 36 0 q0 -16 -18 -18 q-18 2 -18 18z" fill="#d9d4cc"/><rect x="58" y="44" width="10" height="5" rx="2" fill="#333"/><rect x="73" y="44" width="10" height="5" rx="2" fill="#333"/><rect x="54" y="56" width="32" height="50" rx="10" fill="#6a8caf"/><rect x="58" y="104" width="10" height="34" fill="#3d3d4f"/><rect x="72" y="104" width="10" height="34" fill="#3d3d4f"/><path d="M90 80 L118 140" stroke="#f4f4f4" stroke-width="5"/><path d="M114 132 L118 140" stroke="#c62828" stroke-width="5"/></svg>`,
+  };
+
+  function showP2Intro(who) {
+    S.visitor = who;
+    const V = AI.VISITORS[who], L = S.loc.visitors[who];
+    showScreen(`
+      <p class="kicker">Phase 2 · ${who === "maya" ? "Visitor 1 of 2" : "Visitor 2 of 2"}</p>
+      <h1>Play as ${esc(V.name)}</h1>
+      <div class="card"><div class="visitor">${AVATAR[who]}<div>
+        <p><strong>${esc(V.name)}, ${V.age},</strong> ${esc(V.about)}.</p>
+        <p>${esc(L.intro)}</p>
+        <p><strong>Goal:</strong> ${esc(L.goal)}</p>
+        <ol class="goals">${L.objectives.map((o) => `<li>${esc(o.text)}</li>`).join("")}</ol>
+        <p><strong>Energy:</strong> ${T.startEnergy}. Every barrier costs energy. If it runs out, ${esc(V.name)} goes home.</p>
+        <p class="small">${who === "maya" ? "You'll move as a wheelchair user: narrow gaps, ledges, steep slopes and heavy doors will stop you." : "You'll see with low vision: blurry, low contrast, and worse in dim light. Small signs won't be readable."}</p>
+      </div></div></div>
+      <div class="endnav"><button data-act="report">Back to the report</button><button class="primary" data-act="startP2" data-arg="${who}">Start as ${esc(V.name)}</button></div>
+    `);
+  }
+
+  function startP2(who) {
+    S.visitor = who;
+    S.phase = "p2";
+    S.run = { energy: T.startEnergy, obj: 0, met: [], smooth: [], help: [], resolved: {}, done: false, fail: null, queue: [], pendingObj: [] };
+    rebuild(false);
+    const st = S.loc.start[who];
+    E.place(st.x, st.z, st.yaw);
+    E.setMode(AI.VISITORS[who].mode);
+    setObjBeacon();
+    enter3D();
+    const L = S.loc.visitors[who];
+    if (L.opening) setTimeout(() => toast(L.opening, "info", 7000), 400);
+    if (L.onStart) setTimeout(() => L.onStart(API), 900);
+  }
+
+  function setObjBeacon() {
+    const o = S.loc.visitors[S.visitor].objectives[S.run.obj];
+    E.setBeacon(o && o.at ? o.at : null);
+  }
+
+  // A visitor reaches a spot.
+  function meet(spot) {
+    const R = S.run, who = S.visitor;
+    if (!R || R.done || !spot || R.resolved[spot.id]) return false;
+    if (!$("#panel").hidden) {
+      // another encounter is on screen: this one waits its turn
+      if (!R.queue.includes(spot.id)) R.queue.push(spot.id);
+      return true;
+    }
+    if (!spot.barrier) {
+      R.resolved[spot.id] = true;
+      if (spot.normal && spot.normal[who]) toast(spot.normal[who], "good");
+      return false;
+    }
+    if (!spot.affects || !spot.affects.includes(who)) return false;
+    const f = fixOf(spot);
+    if (f && f.works) {
+      R.resolved[spot.id] = true;
+      const text = (f.smooth && f.smooth[who]) || `${spot.name}: the fix works.`;
+      R.smooth.push({ spot: spot.id, text });
+      toast(text, "good", 6000);
+      if (f.after) f.after(API);
+      return false;
+    }
+    const enc = spot.encounter && spot.encounter[who];
+    if (!enc) return false;
+    R.resolved[spot.id] = true;
+    const V = AI.VISITORS[who];
+    let h = `<div class="encounter"><div class="who">${AVATAR[who]}<div><p class="kicker" style="margin:0">${esc(V.name)} · ${esc(spot.name)}</p>
+      <h2 id="panel-title" style="margin:0">${esc(enc.title || "A barrier")}</h2></div></div>
+      <p>${esc(enc.text)}</p>
+      <p class="small">Energy: ${R.energy} <span class="pips" aria-hidden="true">${pips(R.energy)}</span></p>
+      <div class="opts">${enc.options.map((o, i) => `<button data-act="choose" data-arg="${i}"><span>${esc(o.label)}</span><span class="cost-e">${o.leave ? "Ends the visit" : "−" + o.cost + " energy"}</span></button>`).join("")}</div></div>`;
+    openPanel(h, "center");
+    $("#panel").dataset.spot = spot.id;
+    return true;
+  }
+
+  function pips(n) {
+    return Array.from({ length: T.startEnergy }, (_, i) => `<i class="${i < n ? "full" : ""}"></i>`).join("");
+  }
+
+  function chooseOption(i) {
+    const spot = spotById($("#panel").dataset.spot);
+    const enc = spot.encounter[S.visitor];
+    const o = enc.options[i];
+    const R = S.run;
+    closePanel();
+    if (o.leave) {
+      R.met.push({ spot: spot.id, label: o.label, cost: 0 });
+      return endRun("fail", o.leave);
+    }
+    R.energy = Math.max(0, R.energy - o.cost);
+    R.met.push({ spot: spot.id, label: o.label, cost: o.cost });
+    if (o.help) R.help.push(o.help);
+    const fn = o.do || enc.after;
+    if (fn) fn(API);
+    updateHUD();
+    if (R.energy <= 0) {
+      const V = AI.VISITORS[S.visitor];
+      setTimeout(() => endRun("fail", `${V.name} ran out of energy and went home ${S.loc.visitors[S.visitor].missSuffix}.`), 600);
+      return;
+    }
+    setTimeout(drain, 700);
+  }
+
+  // Handle encounters and goals that waited while a panel was open.
+  function drain() {
+    const R = S.run;
+    if (!R || R.done || !$("#panel").hidden) return;
+    if (R.queue.length) return meet(spotById(R.queue.shift()));
+    if (R.pendingObj.length) R.pendingObj.splice(0).forEach(objDone);
+  }
+
+  function objDone(id) {
+    const R = S.run;
+    if (!R || R.done || S.phase !== "p2") return;
+    if (!$("#panel").hidden) {
+      if (!R.pendingObj.includes(id)) R.pendingObj.push(id);
+      return;
+    }
+    const L = S.loc.visitors[S.visitor];
+    const o = L.objectives[R.obj];
+    if (!o || o.id !== id) return;
+    if (o.need && !o.need(API)) return;
+    R.obj++;
+    if (o.done) toast(o.done, "info", 6000);
+    updateHUD();
+    setObjBeacon();
+    if (R.obj >= L.objectives.length) setTimeout(() => endRun(R.help.length ? "help" : "success"), 1200);
+  }
+
+  function endRun(status, reason) {
+    const R = S.run;
+    if (R.done) return;
+    R.done = true;
+    R.status = status;
+    R.reason = reason || null;
+    S.results[S.visitor] = R;
+    const V = AI.VISITORS[S.visitor], L = S.loc.visitors[S.visitor];
+    const text = status === "success" ? L.success : status === "help" ? `${L.successHelp}: ${[...new Set(R.help)].join(", ")}.` : reason;
+    const next = S.visitor === "maya" ? `<button class="primary" data-act="p2intro" data-arg="rosa">Next: play as Rosa</button>` : `<button class="primary" data-act="end" data-arg="0">See the wrap-up</button>`;
+    openPanel(`
+      <div class="encounter"><div class="who">${AVATAR[S.visitor]}<div><p class="kicker" style="margin:0">${esc(V.name)}'s visit</p>
+      <h2 id="panel-title" style="margin:0">${status === "success" ? "Goal reached" : status === "help" ? "Goal reached, with help" : "Goal not reached"}</h2></div></div>
+      <p>${esc(text)}</p>
+      <p>Energy left: <strong>${R.energy}</strong> of ${T.startEnergy} <span class="pips" aria-hidden="true">${pips(R.energy)}</span></p>
+      ${R.met.length ? `<p>Barriers ${esc(V.name)} ran into:</p><ul>${R.met.map((m) => `<li>${esc(spotById(m.spot).name)}: ${esc(m.label)}${m.cost ? ` (−${m.cost})` : ""}</li>`).join("")}</ul>` : `<p>${esc(V.name)} didn't run into a single barrier.</p>`}
+      ${R.smooth.length ? `<p>Your fixes helped ${R.smooth.length} time${R.smooth.length > 1 ? "s" : ""}.</p>` : ""}
+      <div class="panel-foot">${next}</div></div>`, "center");
+  }
+
+  // ================================================================ wrap-up
+  const END_TITLES = ["Results", "Two views", "Insights", "Who's responsible?", "Discussion"];
+
+  function endNav(i) {
+    return `<ol class="steps-nav" aria-label="Wrap-up steps">${END_TITLES.map((t, k) => `<li class="${k === i ? "on" : ""}" ${k === i ? 'aria-current="step"' : ""}>${k + 1}. ${t}</li>`).join("")}</ol>`;
+  }
+
+  function showEnd(i) {
+    S.end = i;
+    S.phase = "wrap";
+    S.finished[S.loc.id] = true;
+    const L = S.loc, R = S.results;
+    const bars = spotsOf().filter((s) => s.barrier);
+    let body = "";
+    const vCell = (who, s) => {
+      const r = R[who];
+      if (!s.affects || !s.affects.includes(who)) return "<td>—</td>";
+      if (!r) return "<td>—</td>";
+      const m = r.met.find((x) => x.spot === s.id);
+      if (m) return `<td class="no">Hit it: ${esc(m.label)}</td>`;
+      if (r.smooth.find((x) => x.spot === s.id)) return `<td class="yes">Fixed. Easy.</td>`;
+      return `<td>Didn't get there</td>`;
+    };
+    if (i === 0) {
+      body = `<div class="card"><h2>How the visits went</h2>
+        <table><thead><tr><th>Visitor</th><th>Goal</th><th>Energy left</th><th>Barriers hit</th></tr></thead><tbody>
+        ${["maya", "rosa"].map((w) => { const r = R[w] || {}; const V = AI.VISITORS[w]; return `<tr><th>${V.name}</th><td class="${r.status === "fail" ? "no" : "yes"}">${r.status === "success" ? "Reached it on her own" : r.status === "help" ? "Reached it, with help" : "Didn't reach it"}</td><td>${r.energy ?? "—"} of ${T.startEnergy}</td><td>${(r.met || []).length}</td></tr>`; }).join("")}
+        </tbody></table>
+        <p>Inspector points: <strong>${points()}</strong> of ${spotsOf().length * 20}. You spent <strong>${money(spent())}</strong> of ${money(T.budget)}.</p></div>`;
+    } else if (i === 1) {
+      body = `<div class="card"><h2>What you saw vs. what they lived</h2>
+        <table><thead><tr><th>Barrier</th><th>You, the inspector</th><th>Maya</th><th>Rosa</th></tr></thead><tbody>
+        ${bars.map((s) => { const st = S.insp[s.id] || {}; return `<tr><td>${esc(s.name)}</td><td class="${st.correct ? "yes" : "no"}">${st.correct ? "Found it" : "Missed it"}${isFixed(s.id) ? ", fixed" : ""}</td>${vCell("maya", s)}${vCell("rosa", s)}</tr>`; }).join("")}
+        </tbody></table>
+        <p>${esc(AI.WRAP.twoViews.point)}</p>
+        <p class="quote">"${esc(AI.WRAP.twoViews.quote)}"</p><p class="small">${esc(AI.WRAP.twoViews.cite)}</p></div>`;
+    } else if (i === 2) {
+      const works = (s) => s.fixes.filter((f) => f.works);
+      const cheapest = bars.reduce((t, s) => t + (works(s).length ? Math.min(...works(s).map((f) => f.cost)) : 0), 0);
+      const priciest = bars.reduce((t, s) => t + (works(s).length ? Math.max(...works(s).map((f) => f.cost)) : 0), 0);
+      const free = bars.flatMap((s) => works(s).filter((f) => f.cost <= 100).map((f) => ({ s, f })));
+      body = `<div class="card"><h2>The building changed, not the people</h2><p>${esc(AI.WRAP.social)}</p></div>
+        <div class="card"><h2>What it costs</h2>
+        <div class="score">
+          <div><span class="small">The most expensive fixes</span><strong>${money(priciest)}</strong></div>
+          <div><span class="small">You spent</span><strong>${money(spent())}</strong></div>
+          <div><span class="small">The cheapest fixes that still work</span><strong>${money(cheapest)}</strong></div>
+        </div>
+        <p>Fixes that cost $100 or less:</p><ul>${free.map(({ s, f }) => `<li>${esc(s.name)}: ${esc(f.label)} (${f.cost ? money(f.cost) : "free"})</li>`).join("")}</ul>
+        <p>${esc(AI.WRAP.tradeoff)}</p>
+        <p class="quote">"${esc(AI.WRAP.cheap)}"</p><p class="small">My instructor's feedback on my real audit.</p></div>`;
+    } else if (i === 3) {
+      body = `<div class="card"><h2>Who should fix each barrier?</h2>
+        <p>For each barrier, choose who is responsible for fixing it.</p>
+        ${bars.map((s) => {
+          const a = S.who[s.id];
+          const btn = (val, label) => `<button data-act="who" data-arg="${s.id}|${val}" aria-pressed="${a === val}">${esc(label)}</button>`;
+          let fb = "";
+          if (a === "law") fb = `<p class="feedback" role="status">${esc(L.law.lawButton)}</p>`;
+          else if (a) fb = `<p class="feedback ${a === s.who ? "" : "wrong"}" role="status"><strong>${a === s.who ? "Yes." : "Not quite."}</strong> ${esc(s.whoWhy || "")}</p>`;
+          return `<div style="margin:0 0 1rem"><h3 style="font-size:1rem;margin:0.4rem 0">${esc(s.name)}</h3><div class="choices">${btn("owner", cap(L.owner))}${btn("city", "The city")}${btn("law", "The law")}</div>${fb}</div>`;
+        }).join("")}
+        <div class="note"><p><strong>The law:</strong> ${esc(L.law.prompt)}</p><p class="small">${esc(L.law.hint)}</p></div></div>`;
+    } else {
+      body = `<div class="card"><h2>Talk about it</h2><ol>${AI.WRAP.discussion.map((q) => `<li>${esc(q)}</li>`).join("")}</ol></div>
+        <div class="card"><h2>Try another place</h2><p>Each place has different barriers. A zoo path and a museum gallery test different parts of the CHEC.</p>
+        <div class="row"><button class="primary" data-act="select">Choose another place</button><button data-act="sources">Sources</button></div></div>
+        <p class="small">${esc(T.aiCredit)}</p>`;
+    }
+    showScreen(`<p class="kicker">Wrap-up · ${esc(L.name)}</p>${endNav(i)}<h1>${END_TITLES[i]}</h1>${body}
+      <div class="endnav">${i ? `<button data-act="end" data-arg="${i - 1}">Back</button>` : "<span></span>"}${i < 4 ? `<button class="primary" data-act="end" data-arg="${i + 1}">Next: ${END_TITLES[i + 1]}</button>` : ""}</div>`, { solid: true });
+  }
+
+  function showSources() {
+    const back = S.phase === "wrap" ? `<button class="primary" data-act="end" data-arg="4">Back</button>` : `<button class="primary" data-act="title">Back</button>`;
+    showScreen(`<h1>Sources</h1>
+      ${AI.SOURCES.map((g) => `<div class="card"><h2>${esc(g.group)}</h2><ul>${g.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul></div>`).join("")}
+      <div class="card"><h2>About this game</h2><p>${esc(T.disclaimer)}</p><p>${esc(T.costNote)}</p><p>${esc(T.aiCredit)}</p><p class="small">3D graphics use three.js (MIT License).</p></div>
+      <div class="endnav"><span></span>${back}</div>`, { solid: true });
+  }
+
+  // ================================================================ HUD
+  function updateHUD() {
+    if ($("#hud").hidden) return;
+    const P = E.player;
+    let info = "", goals = "", buttons = "";
+    if (S.phase === "practice") {
+      const step = S.loc.steps[S.practice.step];
+      info = `<div class="loc">CHEC 101: Practice room</div><div>Step ${Math.min(S.practice.step + 1, S.loc.steps.length - 1)} of ${S.loc.steps.length - 1}</div>`;
+      goals = `<strong>${esc(step.text)}</strong>`;
+      buttons = `<button data-act="checklist">Checklist (C)</button><button data-act="select">Skip practice</button>`;
+    } else if (S.phase === "p1") {
+      const n = spotsOf().filter(inspected).length;
+      info = `<div class="loc">${esc(S.loc.name)}</div><div>Phase 1: Inspection</div><div class="money">${money(budgetLeft())} left</div><div>Inspected ${n} of ${spotsOf().length}</div>`;
+      buttons = `<button data-act="checklist" class="${n === spotsOf().length ? "primary" : ""}">${n === spotsOf().length ? "Finish (C)" : "Checklist (C)"}</button><button data-act="help">Help (H)</button>`;
+    } else if (S.phase === "p2") {
+      const V = AI.VISITORS[S.visitor], R = S.run;
+      info = `<div class="loc">${esc(S.loc.name)}</div><div>Playing as ${esc(V.name)}</div><div>Energy <span class="pips">${pips(R.energy)}</span> ${R.energy}</div>`;
+      const objs = S.loc.visitors[S.visitor].objectives;
+      goals = `<strong>Goal</strong><ol>${objs.map((o, i) => `<li class="${i < R.obj ? "done" : i === R.obj ? "now" : "later"}">${esc(o.text)}</li>`).join("")}</ol>`;
+      buttons = `<button data-act="help">Help (H)</button><button data-act="giveup">Go home</button>`;
+    }
+    $("#hud-info").innerHTML = info;
+    $("#hud-goals").innerHTML = goals;
+    $("#hud-buttons").innerHTML = buttons;
+    const modes = S.phase === "p2" ? [P.mode] : ["walk", "chair", "lowvision"];
+    $("#hud-mode").innerHTML = `<div class="chips">${modes.map((m, i) => `<span class="chip ${P.mode === m ? "on" : ""}">${S.phase === "p2" ? "" : i + 1 + " "}${AI.MODES[m].label}</span>`).join("")}</div>`;
+    $("#hint").textContent = E.locked || E.paused ? "" : E.lockAvailable === false ? "Drag in the view to look around." : "Click the view to look around. Esc frees the mouse.";
+  }
+
+  function helpPanel() {
+    openPanel(`<h2 id="panel-title">Controls</h2>
+      <ul class="controls">
+        <li><strong>Look:</strong> mouse. Or <kbd>Q</kbd> <kbd>E</kbd> to turn and <kbd>R</kbd> <kbd>F</kbd> to look up and down.</li>
+        <li><strong>Move:</strong> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys. <kbd>Shift</kbd> goes faster.</li>
+        <li><strong>Inspect, open doors, press buttons:</strong> point the crosshair at it and click, or press <kbd>Space</kbd> or <kbd>Enter</kbd>.</li>
+        ${S.phase === "p2" ? "" : "<li><strong>Modes:</strong> <kbd>1</kbd> walk, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision.</li><li><strong>Checklist:</strong> <kbd>C</kbd>. Use \"Go there\" to jump to any spot.</li>"}
+        <li><strong>Free the mouse:</strong> <kbd>Esc</kbd>.</li>
+      </ul>
+      <p class="small">${esc(T.disclaimer)}</p>
+      <div class="panel-foot"><button data-act="title">Quit to title</button><button class="primary" data-act="closePanel">Back to the game</button></div>`, "center");
+  }
+
+  // ================================================================ events
+  function onClick(t) {
+    if (!t) return;
+    if (t.type === "spot") {
+      const s = spotById(t.id);
+      if (s) inspectPanel(s);
+      return;
+    }
+    if (t.type === "door") {
+      const d = E.world.doors[t.id];
+      if (!d) return;
+      if (S.phase === "p2" && t.spot) {
+        const s = spotById(t.spot);
+        if (s && s.barrier && s.affects.includes(S.visitor) && !S.run.resolved[s.id]) {
+          // Unfixed: the visitor hits the barrier. Fixed: note that the fix helped, then open the door.
+          if (meet(s)) return;
+        }
+      }
+      if (d.o.act) {
+        d.o.act(API);
+        return;
+      }
+      if (d.o.locked) {
+        toast(typeof d.o.locked === "string" ? d.o.locked : "It's locked.", "warn", 3000);
+        return;
+      }
+      d.set(!d.isOpen);
+      if (d.o.onOpen && d.isOpen) d.o.onOpen(API);
+      return;
+    }
+    if (t.act) t.act(API);
+    if (t.obj) objDone(t.obj);
+  }
+
+  function onHover(t) {
+    let p = "";
+    if (t) {
+      if (t.type === "spot") {
+        const s = spotById(t.id);
+        p = inspected(s) ? `${s.name} (inspected)` : `Click to inspect: ${s.name}`;
+      } else if (t.type === "door") {
+        const d = E.world.doors[t.id];
+        p = t.prompt || (d && d.isOpen ? "Click to close the door" : "Click to open the door");
+      } else p = t.prompt || "";
+    }
+    $("#prompt").textContent = p;
+    $("#crosshair").classList.toggle("hot", !!t);
+  }
+
+  function onZone(z) {
+    if (z.id && z.id.startsWith("p_")) practiceCheck("zone", z.id);
+    if (S.phase === "p2" && S.run && !S.run.done) {
+      if (z.spot && z.who === S.visitor) meet(spotById(z.spot));
+      if (z.obj && z.who === S.visitor) objDone(z.obj);
+    }
+    if (z.act) z.act(API, z);
+  }
+
+  function onKey(e) {
+    if (!$("#panel").hidden) return;
+    const c = e.code;
+    if ((S.phase === "p1" || S.phase === "practice") && /^Digit[123]$/.test(c)) {
+      const m = { Digit1: "walk", Digit2: "chair", Digit3: "lowvision" }[c];
+      if (E.player.mode !== m) {
+        E.setMode(m);
+        toast(m === "chair" ? "Wheelchair: you're lower, wider, and stopped by ledges over ½ inch, steep slopes and narrow gaps." : m === "lowvision" ? "Low vision: blurry and low contrast. Dim light makes it worse." : "Walking.", "info", 4000);
+      }
+    }
+    if (S.phase === "p2" && /^Digit[123]$/.test(c)) toast(`You're playing as ${AI.VISITORS[S.visitor].name}. The inspector modes are off in Phase 2.`, "info", 3000);
+    if (c === "KeyC" && (S.phase === "p1" || S.phase === "practice")) checklistPanel();
+    if (c === "KeyH") helpPanel();
+  }
+
+  let lastYaw = null;
+  setInterval(() => {
+    if (S.phase === "practice" && S.practice && !E.paused) {
+      const y = E.player.yaw;
+      if (lastYaw != null) S.practice.look += Math.abs(y - lastYaw);
+      lastYaw = y;
+      if (S.practice.look > 1.2) practiceCheck("look");
+    }
+  }, 200);
+
+  const ACTS = {
+    title: () => showTitle(),
+    slides: () => { S.slide = 0; showSlide(); },
+    slideNext: () => { if (S.slide < AI.SLIDES.length - 1) { S.slide++; showSlide(); } else startPractice(); },
+    slideBack: () => { if (S.slide) { S.slide--; showSlide(); } else showTitle(); },
+    practice: () => startPractice(),
+    keepPracticing: () => closePanel(),
+    select: () => showSelect(),
+    brief: (id) => showBrief(id),
+    startP1: (id) => startP1(id),
+    closePanel: () => closePanel(),
+    tool: (t) => chooseTool(t),
+    answer: (a) => answer(a),
+    fix: (id) => chooseFix(id),
+    checklist: () => checklistPanel(),
+    reopen: (id) => inspectPanel(spotById(id)),
+    goto: (id) => gotoSpot(id),
+    finishP1: () => { if (spotsOf().every(inspected)) showReport(); },
+    report: () => showReport(),
+    print: () => window.print(),
+    p2intro: (who) => showP2Intro(who),
+    startP2: (who) => startP2(who),
+    choose: (i) => chooseOption(+i),
+    giveup: () => { closePanel(true); endRun("fail", `${AI.VISITORS[S.visitor].name} gave up and went home ${S.loc.visitors[S.visitor].missSuffix}.`); },
+    end: (i) => showEnd(+i),
+    who: (arg) => { const [id, v] = arg.split("|"); S.who[id] = v; const y = $("#screen").scrollTop; showEnd(3); $("#screen").scrollTop = y; const b = $(`[data-act="who"][data-arg="${arg}"]`); if (b) b.focus({ preventScroll: true }); },
+    sources: () => showSources(),
+    help: () => helpPanel(),
+  };
+
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-act]");
+    if (!el || el.getAttribute("aria-disabled") === "true") return;
+    const fn = ACTS[el.dataset.act];
+    if (fn) {
+      e.preventDefault();
+      fn(el.dataset.arg, el);
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("#panel").hidden && S.phase && S.phase !== "wrap") {
+      const p = $("#panel");
+      // Encounters and results need a choice; other panels close.
+      if (!p.querySelector('[data-act="choose"]') && !p.querySelector('[data-act="p2intro"],[data-act="end"]')) closePanel();
+    }
+  });
+
+  // ================================================================ start
+  function init() {
+    E = new AI.Engine($("#view"));
+    AI.engine = E;
+    E.on("click", onClick);
+    E.on("hover", onHover);
+    E.on("zone", onZone);
+    E.on("key", onKey);
+    E.on("message", (text, key) => {
+      toast(text, "warn", 4500);
+      practiceCheck("message", key);
+    });
+    E.on("lock", () => updateHUD());
+    E.on("mode", (m) => {
+      updateHUD();
+      practiceCheck("mode", m);
+    });
+    showTitle();
+    $("#loading").hidden = true;
+  }
+
+  // Test hooks for automated playtests.
+  AI.debug = { S, ACTS, meet, objDone, spotById, inspectPanel, points, spent, isFixed, startP1, startP2, showReport, showEnd, chooseFix, answer, chooseTool, onClick };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
