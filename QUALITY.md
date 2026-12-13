@@ -9,7 +9,7 @@ Each item says how it was checked:
 
 Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outside review, but every item marked Test can be checked again by anyone: run `npm test` in `tests/`.
 
-**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 276 checks in 8 suites, all passing (smoke 13, physics 37, systems 73, accessibility 35, practice 11, performance 63, other browsers 32, visitors 12).
+**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 282 checks in 8 suites, all passing (smoke 13, physics 37, systems 77, accessibility 35, practice 11, performance 63, other browsers 34, visitors 12).
 
 ## 1. Stability
 
@@ -34,7 +34,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 12 | Movement math is cheap | Pass | Test: `physics` (well under 0.5 ms a frame) |
 | 13 | Automatic quality lowers the resolution when frames slow down and raises it when there's room | Pass | Test: `systems` checks the presets. Seen working in the test browser, where it dropped to 72%. |
 | 14 | Quality presets: Automatic, Low, Medium, High | Pass | Test: `systems` |
-| 15 | Holds 60 frames a second on a typical classroom laptop | Partial | Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2 to 3.7 ms of JavaScript and garbage collection 0.2 to 0.4% of the time. A few single frames took longer, up to 26.6 ms in the latest run. That is under the test's 33 ms limit but would show as one skipped frame at 60 fps. A profile showed those slow frames came from the test machine drawing with software on 4 shared cores, not from the game's code. The graphics load is small for built-in laptop graphics: at most 407 draw calls, 60,000 triangles and 58 MB of textures. See "Measured performance" below. Not yet timed on a real school laptop, because the test machine has no graphics chip. |
+| 15 | Holds 60 frames a second on a typical classroom laptop | Partial | Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2 to 3.7 ms of JavaScript and garbage collection 0.2 to 0.4% of the time. A few single frames took longer, up to 26.6 ms in the latest run. That is under the test's 33 ms limit but would show as one skipped frame at 60 fps. A profile showed those slow frames came from the test machine drawing with software on 4 shared cores, not from the game's code. The graphics load is small for built-in laptop graphics: at most 407 draw calls, 60,000 triangles and 58 MB of textures. See "Measured performance" below. Not yet timed on a real school laptop, because the test machine has no graphics chip. To make that quick, the game has a built-in speed test (**Settings → Test this computer**, tested in `systems` and `browsers`). It times real frames, including the graphics chip's work, at all three places and gives a plain verdict and a result to copy. |
 
 ## 3. Controls
 
@@ -105,7 +105,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 53 | Automated tests anyone can run with `npm test` | Pass | `tests/` |
 | 54 | Runs from a double-click, offline, with nothing to install | Pass | Code: no build step, and the 3D library is included |
 | 55 | A README that explains how to play, the settings and the tests | Pass | `README.md` |
-| 56 | Tested in Chrome, Edge, Firefox and Safari on real computers | Partial | Test: `browsers` plays it in Firefox 162 and in WebKit 2.52 (the engine Safari uses), and every other test runs in Chromium (the engine of Chrome and Edge). All pass, with no script errors, and screenshots from Firefox and WebKit look the same as Chromium. Not yet tried on a real Mac, iPad or Windows PC. |
+| 56 | Tested in Chrome, Edge, Firefox and Safari on real computers | Partial | Test: `browsers` plays it in Firefox 162 and in WebKit 2.52 (the engine Safari uses), and every other test runs in Chromium (the engine of Chrome and Edge). All pass, with no script errors, and screenshots from Firefox and WebKit look the same as Chromium. Not yet tried on a real Mac, iPad or Windows PC. The speed test also names the browser and graphics chip, so one run on each covers this item. |
 
 ## Notes on difficulty
 
@@ -134,5 +134,5 @@ Memory stays flat while you play: over 36 seconds of walking and turning, the pa
 
 ## What's left
 
-1. Time it on a real school laptop, and open it in Safari on a Mac or iPad and in Edge on Windows (items 15 and 56).
+1. Run **Settings → Test this computer** on a real school laptop, in Safari on a Mac or iPad, and in Edge on Windows, then copy each result into this file (items 15 and 56). It takes about 20 seconds each.
 2. Click each source link once before presenting (item 52). They were found with a web search because the official sites couldn't be opened from the build computer.

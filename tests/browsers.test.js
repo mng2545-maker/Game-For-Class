@@ -176,6 +176,12 @@ async function play(name, driver, T) {
   await js(() => AI.debug.showReport());
   await sleep(300);
   T.check(`${name}: the wrap-up report shows`, await js(() => !document.querySelector("#screen").hidden && document.querySelector("#screen").textContent.length > 200));
+
+  // the built-in speed test, which is how real computers get checked
+  await js(() => { AI.debug.ACTS.title(); AI.debug.ACTS.settings(); AI.debug.speedTest({ perView: 0.08, warm: 0.1 }); });
+  const sped = await until(() => !AI.debug.speedRunning() && !!AI.debug.speedResult(), 60000);
+  const sr = await js(() => { const r = AI.debug.speedResult(); return r && { rows: r.rows.length, verdict: r.verdict, browser: r.browser, gpu: r.gpu, shown: /^(Smooth|Mostly smooth|Choppy)$/.test(document.querySelector("#screen h1").textContent) }; });
+  T.check(`${name}: the speed test runs and reports`, sped && sr && sr.rows === 3 && sr.shown, sr);
   T.check(`${name}: sound can start`, await js(() => typeof (window.AudioContext || window.webkitAudioContext) === "function" && !!AI.audio));
 
   const errs = await errors();

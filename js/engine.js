@@ -219,7 +219,7 @@
     watchFrameTime(raw) {
       if (raw <= 0 || raw > 0.5 || document.hidden) return;
       this.frameAvg += (raw - this.frameAvg) * 0.05;
-      if (this.quality !== "auto" || this.paused) return;
+      if (this.quality !== "auto" || (this.paused && !this.speedTest)) return;
       this.qualityT += raw;
       if (this.qualityT < 1.5) return;
       this.qualityT = 0;

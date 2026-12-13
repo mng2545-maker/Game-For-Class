@@ -1056,6 +1056,9 @@
       ${select("padLayout", "Controller layout", { standard: "Standard", swapAB: "Swap A and B", swapSticks: "Swap the sticks (left-handed)", both: "Swap A and B, and the sticks" })}
       <h3>Display</h3>
       ${select("quality", "Graphics quality", QUALITY_LABEL)}
+      ${fromPause ? "" : `<div class="set-row"><span id="speed-lbl">Speed test</span><button type="button" data-act="speedTest" aria-describedby="speed-hint">Test this computer</button></div>
+      <p class="small" id="speed-hint">Tours all three places for about 20 seconds at your graphics setting, then tells you whether the game runs smoothly on this computer.</p>
+      <p class="small" id="speed-msg" role="status" aria-live="polite"></p>`}
       ${range("fov", "Field of view", 55, 100, 5, (v) => v + "°")}
       ${select("textSize", "Text size", { normal: "Normal", large: "Large", larger: "Larger" })}
       ${check("showFps", "Show frame rate")}
@@ -1373,6 +1376,10 @@
   // ================================================================ controller in menus
   function padMenu(btn) {
     document.body.classList.add("pad-nav");
+    if (speedRun) {
+      if (btn === "b" || btn === "start") cancelSpeedTest();
+      return;
+    }
     const panelOpen = !$("#panel").hidden;
     const box = panelOpen ? $("#panel") : !$("#screen").hidden ? $("#screen") : null;
     if (btn === "start") {
@@ -1421,6 +1428,7 @@
 
   // Esc / B: one step back, never past a choice the game needs.
   function goBack() {
+    if (speedRun) return cancelSpeedTest();
     const p = $("#panel");
     if (!p.hidden) {
       const kind = p.dataset.kind;
@@ -1430,6 +1438,239 @@
     }
     if (in3D()) return pauseMenu();
     if (!$("#screen").hidden && $("#screen .settings-card")) return ACTS.settingsBack();
+  }
+
+  // ================================================================ speed test
+  // "Test this computer": a short tour of all three places at the current graphics setting.
+  // It times real frames, which on a real computer include the graphics chip's work, then says
+  // in plain words whether the game runs smoothly here. Nothing is sent anywhere.
+  const SPEED_PLACES = ["university", "zoo", "museum"];
+  const SMOOTH_MS = 20; // a frame drawn within 20 ms looks smooth on a 60 Hz screen (16.7 ms + a little slack)
+  let speedRun = null;
+  let lastSpeed = null;
+
+  function browserName() {
+    const ua = navigator.userAgent;
+    const ver = (re) => { const m = ua.match(re); return m ? " " + m[1] : ""; };
+    const os = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /CrOS/.test(ua) ? "ChromeOS" : /Windows/.test(ua) ? "Windows" : /Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
+    let name = /Edg(e|A|iOS)?\//.test(ua) ? "Edge" + ver(/Edg(?:e|A|iOS)?\/(\d+)/) : /OPR\//.test(ua) ? "Opera" + ver(/OPR\/(\d+)/) : /(Firefox|FxiOS)\//.test(ua) ? "Firefox" + ver(/(?:Firefox|FxiOS)\/(\d+)/) : /(Chrome|CriOS)\//.test(ua) ? "Chrome" + ver(/(?:Chrome|CriOS)\/(\d+)/) : /Safari\//.test(ua) ? "Safari" + ver(/Version\/(\d+)/) : "Browser";
+    if (/^Safari/.test(name) && (os === "Linux" || os === "")) name = "WebKit browser"; // Safari itself only runs on Apple devices
+    return name + (os ? " on " + os : "");
+  }
+
+  function gpuName() {
+    try {
+      const gl = E.renderer.getContext();
+      let r = gl.getParameter(gl.RENDERER);
+      if (!r || /^(WebKit WebGL|Mozilla)$/i.test(r)) {
+        const ext = gl.getExtension("WEBGL_debug_renderer_info");
+        if (ext) r = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+      }
+      r = String(r || "unknown").replace(/\s*\(0x[0-9a-f]+\)/gi, "").replace(/\s+/g, " ").trim();
+      return r.length > 90 ? r.slice(0, 89) + "…" : r;
+    } catch (e) {
+      return "unknown";
+    }
+  }
+
+  // Where the tour looks: the start, then every inspection spot (the same views the perf test uses).
+  function speedViews(loc) {
+    const st = loc.start.inspector;
+    return [[st.x, st.z, st.yaw]].concat(loc.spots.map((s) => (s.goto ? [s.goto[0], s.goto[1], s.goto[2] || 0] : [s.pos[0], s.pos[2] + 2, 0])));
+  }
+
+  function frameStats(ms) {
+    const s = [...ms].sort((a, b) => a - b);
+    const total = ms.reduce((t, x) => t + x, 0);
+    const at = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))] || 0;
+    return {
+      frames: ms.length,
+      fps: total ? Math.round((ms.length * 1000) / total) : 0,
+      smooth: ms.length ? ms.filter((x) => x <= SMOOTH_MS).length / ms.length : 0,
+      p99: Math.round(at(0.99)),
+      worst: Math.round(s[s.length - 1] || 0),
+    };
+  }
+
+  function startSpeedTest(opts = {}) {
+    if (speedRun) return;
+    const per = opts.perView || 0.45; // seconds at each view
+    const warm = opts.warm ?? 0.8; // seconds to settle after loading each place, not timed
+    const still = !!AI.settings.reduceMotion;
+    closePanel(true);
+    $("#screen").hidden = true;
+    $("#hud").hidden = true;
+    $("#compass").hidden = true;
+    $("#captions").hidden = true;
+    $("#toasts").innerHTML = "";
+    E.attract = null;
+    E.paused = true; // no walking, doors or messages: just drawing
+    E.keys = {};
+    E.releaseLock();
+    E.speedTest = true; // lets Automatic graphics adjust as it would in play
+    const box = $("#speedtest");
+    const msg = $("#speedtest-msg");
+    box.hidden = false;
+    const R = (speedRun = { rows: [], all: [], stop: false, idx: -1, startScale: E.scale });
+    const next = () => {
+      if (R.stop) return;
+      R.idx++;
+      if (R.idx >= SPEED_PLACES.length) return finishSpeedTest(R);
+      const loc = AI.LOCATIONS[SPEED_PLACES[R.idx]];
+      msg.textContent = `Speed test: ${loc.name}, ${R.idx + 1} of ${SPEED_PLACES.length}. Press Esc to stop.`;
+      // let the message show before the place loads
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (R.stop) return;
+        try {
+          E.load(loc, { fixes: {} });
+        } catch (err) {
+          console.error(err);
+          return cancelSpeedTest(`The speed test couldn't load ${loc.name}. Nothing changed.`);
+        }
+        E.setMode("walk");
+        E.setMarkers([]);
+        E.setBeacon(null);
+        R.loc = loc;
+        R.views = speedViews(loc);
+        R.view = -1;
+        R.t = 0;
+        R.ms = [];
+        R.last = null;
+        R.warm = warm;
+        requestAnimationFrame(step);
+      }));
+    };
+    const look = () => {
+      const v = Math.min(R.views.length - 1, Math.floor(R.t / per));
+      const [x, z, yaw] = R.views[v];
+      if (v !== R.view) {
+        R.view = v;
+        E.place(x, z, yaw);
+      }
+      // turn slowly so each view shows more of the place (no turning with Reduce motion)
+      E.player.yaw = yaw + (still ? 0 : ((R.t % per) / per - 0.5) * 0.9);
+      E.player.pitch = -0.04;
+    };
+    const step = (t) => {
+      if (R.stop) return;
+      const dt = R.last == null ? 0 : t - R.last;
+      R.last = t;
+      if (R.warm > 0) {
+        R.warm -= dt / 1000;
+        look();
+        return requestAnimationFrame(step);
+      }
+      if (dt > 0) {
+        R.ms.push(dt);
+        R.t += dt / 1000;
+      }
+      if (R.t >= R.views.length * per) {
+        R.rows.push({ id: SPEED_PLACES[R.idx], name: R.loc.name, ...frameStats(R.ms) });
+        R.all.push(...R.ms);
+        return next();
+      }
+      look();
+      requestAnimationFrame(step);
+    };
+    next();
+    const stopBtn = box.querySelector("button");
+    if (stopBtn) stopBtn.focus({ preventScroll: true });
+  }
+
+  function endSpeedRun() {
+    const R = speedRun;
+    if (R) R.stop = true;
+    speedRun = null;
+    E.speedTest = false;
+    $("#speedtest").hidden = true;
+    $("#speedtest-msg").textContent = "";
+    return R;
+  }
+
+  function cancelSpeedTest(why) {
+    if (!speedRun) return;
+    endSpeedRun();
+    showSettings();
+    const m = $("#speed-msg");
+    if (m) m.textContent = why || "Speed test stopped. Nothing changed.";
+    const b = $('[data-act="speedTest"]');
+    if (b) b.focus({ preventScroll: true });
+  }
+
+  function finishSpeedTest(R) {
+    endSpeedRun();
+    const all = frameStats(R.all);
+    const q = AI.settings.quality;
+    const verdict = all.fps >= 55 && all.smooth >= 0.97 ? "smooth" : all.fps >= 40 && all.smooth >= 0.85 ? "ok" : "slow";
+    lastSpeed = {
+      when: new Date(),
+      verdict,
+      all,
+      rows: R.rows,
+      quality: q,
+      res: Math.round(E.renderer.getPixelRatio() * 100),
+      scale: E.scale,
+      browser: browserName(),
+      gpu: gpuName(),
+      screen: `${screen.width}×${screen.height}, ${window.devicePixelRatio || 1}× pixels`,
+    };
+    showSpeedResult();
+  }
+
+  function speedText(r) {
+    const day = r.when.toISOString().slice(0, 10);
+    const title = { smooth: "Smooth", ok: "Mostly smooth", slow: "Choppy" }[r.verdict];
+    const places = r.rows.map((p) => `${p.name}: ${p.fps} fps, ${Math.round(p.smooth * 100)}% smooth frames, slowest 1 in 100 took ${p.p99} ms`).join("; ");
+    return `${T.title} speed test, ${day}: ${title}. ${r.browser}. Graphics chip: ${r.gpu}. Setting: ${QUALITY_LABEL[r.quality] || r.quality}, drawing at ${r.res}% of screen pixels. Screen: ${r.screen}. ${places}. Overall: ${r.all.fps} fps, ${Math.round(r.all.smooth * 100)}% smooth frames, longest frame ${r.all.worst} ms.`;
+  }
+
+  function showSpeedResult() {
+    const r = lastSpeed;
+    if (!r) return showSettings();
+    const pct = (x) => Math.round(x * 100) + "%";
+    const autoNote = r.quality === "auto" && r.scale < 0.999 ? ` Automatic graphics lowered the resolution to keep up, so it now draws at ${r.res}% of the screen's pixels.` : "";
+    const head = {
+      smooth: ["Smooth", `This computer runs the game smoothly: about ${r.all.fps} frames a second, with ${pct(r.all.smooth)} of frames on time.${autoNote}`],
+      ok: ["Mostly smooth", `It's playable, about ${r.all.fps} frames a second, but ${pct(1 - r.all.smooth)} of frames were late, so you may see the odd hitch.${autoNote} For steadier motion, choose a lower graphics quality.`],
+      slow: ["Choppy", `Only about ${r.all.fps} frames a second, and ${pct(1 - r.all.smooth)} of frames were late, so motion will look jumpy.${autoNote} Choose Low graphics and test again. If this is a laptop on battery saver, plug it in or turn battery saver off first.`],
+    }[r.verdict];
+    const low = r.verdict !== "smooth" && r.quality !== "low" ? `<button data-act="speedLow">Use Low graphics</button>` : "";
+    showScreen(`
+      <p class="kicker">Speed test</p>
+      <h1>${esc(head[0])}</h1>
+      <div class="card">
+        <p class="verdict ${r.verdict}">${esc(head[1])}</p>
+        <table>
+          <caption class="sr-only">Results for each place</caption>
+          <thead><tr><th scope="col">Place</th><th scope="col">Frames a second</th><th scope="col">Smooth frames</th><th scope="col">Slowest 1 in 100</th></tr></thead>
+          <tbody>${r.rows.map((p) => `<tr><th scope="row">${esc(p.name)}</th><td>${p.fps}</td><td>${pct(p.smooth)}</td><td>${p.p99} ms</td></tr>`).join("")}</tbody>
+        </table>
+        <p class="small">A smooth frame is drawn within ${SMOOTH_MS} ms. A 60 Hz screen shows a new frame every 16.7 ms. Tested with ${esc(r.browser)}, graphics chip ${esc(r.gpu)}, graphics set to ${esc(QUALITY_LABEL[r.quality] || r.quality)}.</p>
+      </div>
+      <div class="card">
+        <h2>Share the result</h2>
+        <p class="small">Nothing was sent anywhere. To share the result, copy it.</p>
+        <label for="speed-text" class="small">Result</label>
+        <textarea id="speed-text" readonly rows="4">${esc(speedText(r))}</textarea>
+        <div class="row"><button data-act="copySpeed">Copy result</button><span id="copy-msg" class="small" role="status" aria-live="polite"></span></div>
+      </div>
+      <div class="endnav"><span class="row">${low}<button data-act="speedTest">Test again</button></span><button class="primary" data-act="speedBack">Back to settings</button></div>`, { solid: true });
+  }
+
+  function copySpeed() {
+    const ta = $("#speed-text");
+    const m = $("#copy-msg");
+    if (!ta) return;
+    const done = (ok) => { if (m) m.textContent = ok ? "Copied." : "Couldn't copy. Select the text and copy it yourself."; };
+    const fallback = () => {
+      ta.focus();
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(() => done(true), fallback);
+    else fallback();
   }
 
   // ================================================================ events
@@ -1551,6 +1792,11 @@
     settings: () => { if (!in3D()) S.settingsReturn = !$("#screen").hidden && S.phase === "wrap" ? "wrap" : S.phase === null && $("#screen .places") ? "select" : "title"; showSettings(); },
     settingsBack: () => { const r = S.settingsReturn || "title"; S.settingsReturn = null; if (r === "wrap") showEnd(S.end); else if (r === "select") showSelect(); else showTitle(); },
     resetSettings: () => { AI.resetSettings(); showSettings(); },
+    speedTest: () => startSpeedTest(),
+    stopSpeedTest: () => cancelSpeedTest(),
+    speedBack: () => showSettings(),
+    speedLow: () => { AI.setSetting("quality", "low"); showSettings(); const m = $("#speed-msg"); if (m) m.textContent = "Graphics set to Low. Choose Test this computer to check it."; const b = $('[data-act="speedTest"]'); if (b) b.focus({ preventScroll: true }); },
+    copySpeed: () => copySpeed(),
     unstuck: () => goToStart(),
     restart: () => confirmRestart(),
     quit: () => confirmQuit(),
@@ -1578,6 +1824,7 @@
   document.addEventListener("mousemove", () => document.body.classList.remove("pad-nav"), { passive: true });
   // Leaving the tab pauses the game.
   document.addEventListener("visibilitychange", () => {
+    if (document.hidden && speedRun) cancelSpeedTest("The speed test stopped because the game's tab was hidden. Keep it in front and test again.");
     if (document.hidden) saveRun(true);
     if (document.hidden && in3D() && $("#panel").hidden) pauseMenu();
   });
@@ -1646,7 +1893,7 @@
   }
 
   // Test hooks for automated playtests.
-  AI.debug = { S, ACTS, describeAround, meet, objDone, spotById, inspectPanel, points, spent, isFixed, startP1, startP2, showReport, showEnd, chooseFix, answer, chooseTool, onClick, toast };
+  AI.debug = { S, ACTS, speedTest: (o) => startSpeedTest(o), speedResult: () => lastSpeed, speedRunning: () => !!speedRun, describeAround, meet, objDone, spotById, inspectPanel, points, spent, isFixed, startP1, startP2, showReport, showEnd, chooseFix, answer, chooseTool, onClick, toast };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

@@ -39,6 +39,7 @@ Open **Settings** from the title screen or the pause menu. Changes save on this 
 
 - **Controls:** look speed, invert up and down, controller layout, and your own keys.
 - **Display:** graphics quality (Automatic, Low, Medium, High), field of view, text size (Normal, Large, Larger) and a frame-rate counter. On Automatic, the game lowers its resolution when frames slow down and raises it again when there's room.
+- **Speed test** (title screen Settings only): **Test this computer** tours all three places for about 20 seconds at your graphics setting, then says whether the game runs smoothly here (Smooth, Mostly smooth or Choppy), with frames a second for each place. It offers Low graphics if needed. **Copy result** gives one line with the browser, graphics chip and numbers. Nothing is sent anywhere. **Esc**, **Stop** or controller **B** ends it early.
 - **Motion:** head bob, and Reduce motion (no bobbing, no pulsing markers, short fades). If your computer is set to reduce motion, the game starts with this on.
 - **Sound:** main, effects and background volume, and captions for sounds, like [Door opens] or [Crossing signal chirps].
 
@@ -100,11 +101,11 @@ The `tests` folder drives the real game in a headless browser and checks it from
 | --- | --- |
 | `smoke` | Every place, both phases, both visitors, with and without fixes, and every wrap-up screen, with no errors. Load time, and no memory growth after loading places again and again. |
 | `physics` | 37 checks: each barrier stops the wheelchair, each fix lets it through, walking can do what it should, falling out of the world puts you back on solid ground, and movement stays fast to compute. |
-| `systems` | Settings and saving, Continue, key changes, the pause menu, captions, sounds, the compass, HUD layout at three sizes, the hover outline, the controller and its layouts, touch controls, a graphics-card reset, switching tabs, blocked storage, and the screen shown when 3D graphics can't start. |
+| `systems` | Settings and saving, the speed test, Continue, key changes, the pause menu, captions, sounds, the compass, HUD layout at three sizes, the hover outline, the controller and its layouts, touch controls, a graphics-card reset, switching tabs, blocked storage, and the screen shown when 3D graphics can't start. |
 | `a11y` | The axe accessibility checker (WCAG 2.1 A and AA plus best practices) on every screen and panel. |
 | `practice` | The practice room played with the keyboard alone. |
 | `perf` | Performance budgets at every place and quality level: CPU time per frame, no frame long enough to stutter, no shaders compiled mid-play, garbage collection, draw calls, triangles and graphics memory. Prints a table of the numbers. |
-| `browsers` | Plays the game in Firefox and in WebKit (the engine Safari uses): every place draws, keys, pointing at things, the pause menu, settings, a visit, the report, sound, and no script errors. A browser that isn't installed is skipped. |
+| `browsers` | Plays the game in Firefox and in WebKit (the engine Safari uses): every place draws, keys, pointing at things, the pause menu, settings, a visit, the report, the speed test, sound, and no script errors. A browser that isn't installed is skipped. |
 | `visitors` | An autopilot plays Maya and Rosa through every place, with no fixes and with fixes. Every visit must play to its end, and with fixes, each visitor must reach her goal on her own. |
 
 To run them, you need [Node.js](https://nodejs.org). Then:
@@ -122,6 +123,7 @@ The `browsers` test needs Firefox and `geckodriver`, and WebKitGTK's `WebKitWebD
 
 ## Before presenting
 
+- [ ] Check it on the computers you'll present with. Open the game, go to **Settings → Test this computer**, and copy the result. Do this on a school laptop, in Safari on a Mac or iPad, and in Edge on Windows. If one says Choppy, try **Use Low graphics** and test again. The test computer that built this has no graphics chip, so these real-computer checks haven't been done yet.
 - [ ] Click each link on the Sources screen once to make sure it still opens. The links (`AI.SOURCES` in `js/content.js`) were found with a web search on December 13, 2026, because the government sites couldn't be opened from the computer this was built on. If you open them on a later day, change the "Links checked" date to that day.
 - [ ] Make sure the AI credit line matches the course AI policy (`aiCredit` in `js/content.js`).
 - [ ] The University Square elevator Braille and chime spot is based on an audit item marked "[Verify]". Confirm it, or change that spot.

@@ -382,6 +382,54 @@ const { launch, openGame, suite, sleep } = require("./lib");
   T.check("finishing a place clears the saved run", await ev(() => !document.querySelector('#screen [data-act="continue"]')));
   await ev(() => localStorage.clear());
 
+  // ---------------------------------------------------------------- speed test ("Test this computer")
+  await ev(() => { AI.debug.ACTS.title(); AI.debug.ACTS.settings(); });
+  const sp = await ev(async () => {
+    const btn = document.querySelector('#screen [data-act="speedTest"]');
+    if (!btn) return { btn: false };
+    AI.debug.speedTest({ perView: 0.08, warm: 0.1 });
+    const during = { running: AI.debug.speedRunning(), banner: !document.querySelector("#speedtest").hidden, live: document.querySelector("#speedtest-msg").getAttribute("aria-live"), focus: document.activeElement && document.activeElement.dataset.act };
+    const t0 = performance.now();
+    while (AI.debug.speedRunning() && performance.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 100));
+    const r = AI.debug.speedResult();
+    return { btn: true, during, done: !AI.debug.speedRunning(), rows: r && r.rows.length, frames: r && r.rows.map((x) => x.frames), h1: document.querySelector("#screen h1").textContent, text: (document.querySelector("#speed-text") || {}).value || "", bannerGone: document.querySelector("#speedtest").hidden };
+  });
+  T.check("speed test: Settings offers it, and it tours all three places with a Stop button", sp.btn && sp.during.running && sp.during.banner && sp.during.live === "polite" && sp.during.focus === "stopSpeedTest" && sp.done && sp.rows === 3 && sp.frames.every((n) => n > 0) && sp.bannerGone, sp);
+  T.check("speed test: gives a plain verdict and a result to copy", /^(Smooth|Mostly smooth|Choppy)$/.test(sp.h1) && /speed test, \d{4}-\d\d-\d\d: (Smooth|Mostly smooth|Choppy)\..*Graphics chip: .* fps/.test(sp.text), sp.text.slice(0, 140));
+  const stops = await ev(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const backInSettings = () => !AI.debug.speedRunning() && !!document.querySelector("#screen .settings-card") && document.querySelector("#speedtest").hidden;
+    const out = {};
+    AI.debug.ACTS.speedBack();
+    AI.debug.speedTest(); await wait(300);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+    await wait(100);
+    out.esc = backInSettings() && /stopped/.test(document.querySelector("#speed-msg").textContent);
+    AI.debug.speedTest(); await wait(300);
+    document.querySelector("#speedtest button").click();
+    await wait(100);
+    out.stopButton = backInSettings();
+    AI.debug.speedTest(); await wait(300);
+    AI.engine.emit("pad", "b");
+    await wait(100);
+    out.padB = backInSettings();
+    AI.debug.speedTest(); await wait(300);
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    delete document.hidden;
+    await wait(100);
+    out.tabHidden = backInSettings() && /tab was hidden/.test(document.querySelector("#speed-msg").textContent);
+    // not offered mid-game, where it would replace the place you're in
+    AI.debug.ACTS.practice(); await wait(300);
+    AI.debug.ACTS.pause(); AI.debug.ACTS.settings();
+    out.notInPause = document.querySelector("#panel").dataset.kind === "settings" && !document.querySelector('#panel [data-act="speedTest"]');
+    AI.debug.ACTS.title(); await wait(200);
+    out.titleBack = !!document.querySelector("#screen .title-block") && !!AI.engine.attract && !AI.engine.speedTest;
+    return out;
+  });
+  T.check("speed test: Esc, the Stop button, controller B and hiding the tab all stop it", stops.esc && stops.stopButton && stops.padB && stops.tabHidden, stops);
+  T.check("speed test: not offered from the pause menu, and the title screen comes back after", stops.notInPause && stops.titleBack, stops);
+
   // ---------------------------------------------------------------- no WebGL at all
   const ctx2 = await browser.newContext();
   const p2 = await ctx2.newPage();
