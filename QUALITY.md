@@ -29,12 +29,12 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 
 | # | Item | Result | How it was checked |
 | --- | --- | --- | --- |
-| 10 | Each place loads in under 1.5 seconds | Pass | Test: `smoke` (80 to 230 ms in a software-rendered test browser) |
+| 10 | Each place loads in under 1.5 seconds | Pass | Test: `smoke` (80 to 250 ms in a software-rendered test browser) |
 | 11 | No stutter the first time you look at something new (shaders are prepared while loading) | Pass | Test: `perf` walks and looks all the way around at every spot, at every place and quality level, and checks that no shader is compiled after loading. |
 | 12 | Movement math is cheap | Pass | Test: `physics` (well under 0.5 ms a frame) |
 | 13 | Automatic quality lowers the resolution when frames slow down and raises it when there's room | Pass | Test: `systems` checks the presets. Seen working in the test browser, where it dropped to 72%. |
 | 14 | Quality presets: Automatic, Low, Medium, High | Pass | Test: `systems` |
-| 15 | Holds 60 frames a second on a typical classroom laptop | Partial | Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2 to 3.4 ms of JavaScript, garbage collection 0.2 to 0.4% of the time, and the slowest frame 15 ms. The graphics load is small for built-in laptop graphics: at most 407 draw calls, 60,000 triangles and 58 MB of textures. See "Measured performance" below. Not yet timed on a real school laptop, because the test machine has no graphics chip. |
+| 15 | Holds 60 frames a second on a typical classroom laptop | Partial | Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2 to 3.7 ms of JavaScript and garbage collection 0.2 to 0.4% of the time. A few single frames took longer, up to 26.6 ms in the latest run. That is under the test's 33 ms limit but would show as one skipped frame at 60 fps. A profile showed those slow frames came from the test machine drawing with software on 4 shared cores, not from the game's code. The graphics load is small for built-in laptop graphics: at most 407 draw calls, 60,000 triangles and 58 MB of textures. See "Measured performance" below. Not yet timed on a real school laptop, because the test machine has no graphics chip. |
 
 ## 3. Controls
 
@@ -118,15 +118,17 @@ From the latest `perf` run, walking and looking all the way around at every insp
 
 | Place | Quality | Logic ms (typical / slowest 1 in 20) | Submit ms (typical / slowest 1 in 20) | Slowest frame ms | JavaScript ms a frame | Garbage collection | Draw calls | Triangles | Textures MB | Shaders |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| University Square | Low | 0.3 / 0.8 | 1.8 / 6.4 | 14.9 | 2.86 | 0.3% | 407 | 40,760 | 33.4 | 22 |
-| Zoo | Low | 0.2 / 0.5 | 1.3 / 3.9 | 8.4 | 2.07 | 0.4% | 276 | 59,920 | 43.4 | 22 |
-| Art Museum | Low | 0.3 / 0.7 | 1.7 / 5.3 | 13.0 | 2.72 | 0.3% | 296 | 35,018 | 45.7 | 24 |
-| University Square | Medium | 0.3 / 1.0 | 2.7 / 7.4 | 13.3 | 3.27 | 0.3% | 407 | 40,760 | 33.4 | 34 |
-| Zoo | Medium | 0.2 / 1.0 | 2.4 / 7.0 | 15.1 | 3.18 | 0.2% | 276 | 59,920 | 43.4 | 34 |
-| Art Museum | Medium | 0.2 / 0.6 | 2.7 / 6.4 | 12.0 | 3.31 | 0.2% | 296 | 35,018 | 45.7 | 36 |
-| University Square | High | 0.3 / 0.8 | 2.7 / 7.2 | 11.9 | 3.22 | 0.3% | 407 | 40,760 | 45.4 | 37 |
-| Zoo | High | 0.2 / 0.5 | 2.6 / 6.3 | 7.5 | 3.14 | 0.2% | 276 | 59,920 | 55.4 | 37 |
-| Art Museum | High | 0.3 / 0.7 | 2.7 / 6.0 | 14.0 | 3.38 | 0.2% | 296 | 35,018 | 57.7 | 39 |
+| University Square | Low | 0.3 / 1.0 | 1.7 / 5.3 | 17.5 | 2.79 | 0.4% | 407 | 40,760 | 33.4 | 22 |
+| Zoo | Low | 0.2 / 0.6 | 1.3 / 3.2 | 8.4 | 2.02 | 0.3% | 276 | 59,920 | 43.4 | 22 |
+| Art Museum | Low | 0.3 / 0.9 | 1.7 / 4.9 | 10.9 | 2.58 | 0.3% | 296 | 35,018 | 45.7 | 24 |
+| University Square | Medium | 0.3 / 1.1 | 2.7 / 7.1 | 17.6 | 3.42 | 0.2% | 407 | 40,760 | 33.4 | 34 |
+| Zoo | Medium | 0.2 / 1.5 | 2.5 / 5.7 | 10.9 | 3.26 | 0.2% | 276 | 59,920 | 43.4 | 34 |
+| Art Museum | Medium | 0.3 / 0.6 | 3.0 / 7.8 | 19.2 | 3.60 | 0.2% | 296 | 35,018 | 45.7 | 36 |
+| University Square | High | 0.3 / 0.9 | 2.6 / 7.0 | 26.6 | 3.48 | 0.2% | 407 | 40,760 | 45.4 | 37 |
+| Zoo | High | 0.2 / 0.7 | 2.7 / 6.0 | 10.0 | 3.27 | 0.2% | 276 | 59,920 | 55.4 | 37 |
+| Art Museum | High | 0.3 / 0.7 | 2.8 / 6.1 | 16.6 | 3.72 | 0.2% | 296 | 35,018 | 57.7 | 39 |
+
+The slowest frame changes from run to run (15 ms in one run, 26.6 ms in this one) because the test machine draws with software and shares its cores. The typical and 1-in-20 numbers stay steady.
 
 Memory stays flat while you play: over 36 seconds of walking and turning, the page's script memory held at 13 MB and the count of shapes and textures didn't change.
 

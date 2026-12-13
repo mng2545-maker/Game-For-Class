@@ -138,7 +138,7 @@ const BUDGET = {
       T.check(`${tag}: game logic ${r.logic50} ms a frame (${r.logic95} ms for the slowest 1 in 20)`, r.logic50 <= BUDGET.logicMedian && r.logic95 <= BUDGET.logicP95);
       T.check(`${tag}: handing a frame to the graphics card takes ${r.submit50} ms (${r.submit95} ms for the slowest 1 in 20)`, r.submit50 <= BUDGET.submitMedian && r.submit95 <= BUDGET.submitP95);
       T.check(`${tag}: ${r.jsPerFrame} ms of JavaScript a frame, ${(r.gcShare * 100).toFixed(1)}% of the time collecting garbage`, r.jsPerFrame <= BUDGET.jsPerFrame && r.gcShare <= BUDGET.gcShare);
-      T.check(`${tag}: no stutter: the slowest of ${r.frames} frames took ${r.worst} ms of CPU`, r.worst <= BUDGET.longFrame);
+      T.check(`${tag}: no long freeze: the slowest of ${r.frames} frames took ${r.worst} ms of CPU (limit ${BUDGET.longFrame} ms, two 60 fps frames)`, r.worst <= BUDGET.longFrame);
       T.check(`${tag}: no shaders compiled during play (${r.shaders} prepared while loading)`, r.newShaders === 0 && r.shaders <= BUDGET.shaders, { newShaders: r.newShaders });
       T.check(`${tag}: ${r.calls} draw calls and ${Math.round(r.tris / 1000)}k triangles at most`, r.calls <= BUDGET.drawCalls && r.tris <= BUDGET.triangles);
       T.check(`${tag}: graphics memory about ${r.texMB} MB of textures and ${r.geoMB} MB of shapes`, r.texMB <= BUDGET.textureMB && r.geoMB <= BUDGET.geometryMB);
