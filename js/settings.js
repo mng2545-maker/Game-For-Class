@@ -33,7 +33,7 @@
   const PAD_DEFAULTS = { use: 0, back: 1, checklist: 3, help: 2, modePrev: 4, modeNext: 5, describe: 12 };
   DEFAULTS.padButtons = PAD_DEFAULTS;
   AI.PAD_ACTIONS = [
-    ["use", "Use, inspect, open"], ["back", "Back"], ["checklist", "Open the checklist"], ["help", "Show the controls"],
+    ["use", "Use things"], ["back", "Back"], ["checklist", "Open the checklist"], ["help", "Show the controls"],
     ["modePrev", "Previous mode"], ["modeNext", "Next mode"], ["describe", "Say what's around you"],
   ];
   AI.PAD_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Start", "Left stick press", "Right stick press", "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Home"];

@@ -1077,6 +1077,7 @@
     const btn = document.querySelector(`[data-act="rebind"][data-arg="${action}"]`);
     const msg = $("#key-msg");
     if (!btn) return;
+    cancelPadCapture();
     document.querySelectorAll(".keybtn.listening").forEach((b) => b.classList.remove("listening"));
     btn.classList.add("listening");
     btn.querySelector("span").textContent = "Press a key…";
