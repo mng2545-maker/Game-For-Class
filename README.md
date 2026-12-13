@@ -25,10 +25,11 @@ The zoo and museum use real names, but their layouts, measurements and barriers 
 | Switch mode (practice and Phase 1) | **1** walk, **2** wheelchair, **3** low vision | **LB** / **RB** |
 | Checklist and "Go there" | **C** | **Y** |
 | Controls | **H** | **X** |
+| Say what's around you | **T** | **D-pad up** |
 | Pause menu | **Esc** | **Start** |
 | Back / close | **Esc** | **B** |
 
-You can change every letter key in **Settings → Keys**. The help text in the game always shows your keys. In menus, a controller moves focus with the D-pad or left stick, and **left** and **right** change sliders. **Settings → Controller layout** can swap A and B, swap the sticks for left-handed play, or both.
+You can change every letter key in **Settings → Keys**, and move each controller action to any button in **Settings → Controller buttons** (if two actions would share a button, they swap). The help text in the game always shows your keys and buttons. **Start** always pauses. In menus, a controller moves focus with the D-pad or left stick, and **left** and **right** change sliders. **Settings → Controller layout** can swap A and B, swap the sticks for left-handed play, or both.
 
 **Touch screens and tablets:** put your thumb on the left side of the screen and drag to move. Drag anywhere else to look around. Tap a door, a button or a **?** marker to use it. The **Menu** button opens the pause menu, and you can tap the mode buttons at the top.
 
@@ -87,6 +88,7 @@ Each place is one file in `js/`. Every inspection spot is one block with its nam
 - Keys can be changed. Text size, look speed, field of view, head bob, motion and every volume can be changed.
 - Sounds have captions.
 - Short messages are announced to screen readers.
+- Press **T** (or D-pad up) to hear what's around you: where your goal or the nearest spot left is, whether something is right in front of you, and the doors, buttons and spots you can see, each with how far and which way. Things behind walls are left out. The text shows on screen and is read out by screen readers.
 - Pass or barrier is never shown by color alone. There are always words and an icon.
 - Every screen and panel was checked with the axe accessibility checker (WCAG 2.1 A and AA rules plus best practices), with no violations.
 

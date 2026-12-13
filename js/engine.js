@@ -21,6 +21,23 @@
   const tmpV = new THREE.Vector3();
   const nearList = [];
 
+  // How far along a ray (origin o, unit direction d) it first enters box b, or null if it misses within maxD.
+  function slabHit(o, d, b, maxD) {
+    let t0 = 0, t1 = maxD;
+    for (const [oa, da, a0, a1] of [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.y0, b.y1], [o.z, d.z, b.z0, b.z1]]) {
+      if (Math.abs(da) < 1e-9) {
+        if (oa < a0 || oa > a1) return null;
+      } else {
+        let ta = (a0 - oa) / da, tb = (a1 - oa) / da;
+        if (ta > tb) [ta, tb] = [tb, ta];
+        t0 = Math.max(t0, ta);
+        t1 = Math.min(t1, tb);
+        if (t0 > t1) return null;
+      }
+    }
+    return t0;
+  }
+
   class Engine {
     constructor(canvas) {
       this.canvas = canvas;
@@ -598,21 +615,7 @@
       if (ndc) d.set(ndc[0], ndc[1], 0.5).unproject(this.camera).sub(o).normalize();
       else this.camera.getWorldDirection(d);
       const maxD = 4;
-      const slab = (b) => {
-        let t0 = 0, t1 = maxD;
-        for (const [oa, da, a0, a1] of [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.y0, b.y1], [o.z, d.z, b.z0, b.z1]]) {
-          if (Math.abs(da) < 1e-9) {
-            if (oa < a0 || oa > a1) return null;
-          } else {
-            let ta = (a0 - oa) / da, tb = (a1 - oa) / da;
-            if (ta > tb) [ta, tb] = [tb, ta];
-            t0 = Math.max(t0, ta);
-            t1 = Math.min(t1, tb);
-            if (t0 > t1) return null;
-          }
-        }
-        return t0;
-      };
+      const slab = (b) => slabHit(o, d, b, maxD);
       let best = null, bestT = maxD, bestScore = Infinity;
       for (const p of W.picks) {
         if (p.enabled && !p.enabled()) continue;
@@ -636,6 +639,52 @@
         if (t != null && t > 0.02 && t < bestT - 0.06) return null;
       }
       return best;
+    }
+
+    // Can you see this click target from where you stand, or is a wall or furniture in the way?
+    canSee(p) {
+      const W = this.world, P = this.player, d = new THREE.Vector3();
+      // from your eyes (not the camera, which catches up a frame later after a teleport)
+      const o = { x: P.x, y: P.y + MODES[P.mode].eye, z: P.z };
+      const cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2;
+      // aim at its middle, then at its top edge (for low things behind a counter)
+      for (const cy of [(p.y0 + p.y1) / 2, p.y1 - 0.02]) {
+        d.set(cx - o.x, cy - o.y, cz - o.z);
+        const len = d.length();
+        if (len < 0.3) return true;
+        d.divideScalar(len);
+        const tp = slabHit(o, d, p, len + 0.01);
+        if (tp == null) continue;
+        W.near(Math.min(o.x, cx), Math.min(o.z, cz), Math.max(o.x, cx), Math.max(o.z, cz), nearList);
+        let clear = true;
+        for (const s of nearList) {
+          if (!s.on || s.ramp) continue;
+          if (p.type === "door" && s.name && s.name.startsWith(p.id + ":")) continue;
+          if (p.ignore && s.name && p.ignore.some((n) => s.name.startsWith(n))) continue;
+          const t = slabHit(o, d, s, tp);
+          if (t != null && t > 0.02 && t < tp - 0.06) {
+            clear = false;
+            break;
+          }
+        }
+        if (clear) return true;
+      }
+      return false;
+    }
+
+    // How far you can go straight ahead (at knee height) before something solid, up to max meters.
+    clearAhead(max = 12) {
+      const P = this.player, W = this.world;
+      const o = { x: P.x, y: P.y + 0.45, z: P.z }, d = { x: -Math.sin(P.yaw), y: 0, z: -Math.cos(P.yaw) };
+      const ex = o.x + d.x * max, ez = o.z + d.z * max;
+      W.near(Math.min(o.x, ex), Math.min(o.z, ez), Math.max(o.x, ex), Math.max(o.z, ez), nearList);
+      let best = max;
+      for (const s of nearList) {
+        if (!s.on || s.ramp) continue;
+        const t = slabHit(o, d, s, best);
+        if (t != null && t > 0.01 && t < best) best = t;
+      }
+      return Math.max(0, best - MODES[P.mode].r);
     }
 
     // ------------------------------------------------------------ lighting
@@ -825,13 +874,29 @@
       const padActive = now.some(Boolean) || ax.some((v) => Math.abs(v || 0) > 0.5);
       this.usingPad = this.usingPad || padActive;
       if (padActive) this.lastInput = "pad";
-      if (hit(0)) this.paused ? this.emit("pad", "a") : this.click();
-      if (hit(1)) this.emit("pad", "b");
+      // Settings is waiting for a button to give an action: the next new press goes there.
+      if (this.padCapture) {
+        for (let i = 0; i < now.length; i++)
+          if (hit(i)) {
+            const cb = this.padCapture;
+            this.padCapture = null;
+            cb(i);
+            break;
+          }
+        return;
+      }
+      // which button does what (players can change these in Settings)
+      const B = (AI.settings && AI.settings.padButtons) || { use: 0, back: 1, checklist: 3, help: 2, modePrev: 4, modeNext: 5, describe: 12 };
+      if (hit(B.use)) this.paused ? this.emit("pad", "a") : this.click();
+      if (hit(B.back)) this.emit("pad", "b");
       if (hit(9) || hit(8)) this.emit("pad", "start");
-      if (hit(3)) this.emit("pad", "y");
-      if (hit(2)) this.emit("pad", "x");
-      if (hit(4)) this.emit("pad", "lb");
-      if (hit(5)) this.emit("pad", "rb");
+      if (!this.paused) {
+        if (hit(B.checklist)) this.emit("pad", "y");
+        if (hit(B.help)) this.emit("pad", "x");
+        if (hit(B.modePrev)) this.emit("pad", "lb");
+        if (hit(B.modeNext)) this.emit("pad", "rb");
+        if (hit(B.describe)) this.emit("pad", "describe");
+      }
       // menu navigation: d-pad or left stick, with key-repeat
       const up = now[12] || (ax[1] || 0) < -0.6, down = now[13] || (ax[1] || 0) > 0.6;
       const left = now[14] || (ax[0] || 0) < -0.6, right = now[15] || (ax[0] || 0) > 0.6;

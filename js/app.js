@@ -72,7 +72,12 @@
   const keyOf = (a) => AI.keyName(AI.settings.keys[a]);
   const kbd = (...acts) => acts.map((a) => `<kbd>${esc(keyOf(a))}</kbd>`).join(" ");
   // controller names, following the layout chosen in Settings
-  const padBtn = (b) => (/swapAB|both/.test(AI.settings.padLayout) ? { A: "B", B: "A" }[b] : b);
+  // A controller button's name, by its standard number, after the A/B swap in Settings; and the button for an action.
+  const padName = (i) => AI.PAD_NAMES[/swapAB|both/.test(AI.settings.padLayout) && (i === 0 || i === 1) ? 1 - i : i] || `Button ${i}`;
+  const padOf = (a) => padName(AI.settings.padButtons[a]);
+  // Ends a wait for a controller button in Settings (see rebindPad).
+  let padCaptureEnd = null;
+  const cancelPadCapture = () => padCaptureEnd && padCaptureEnd();
   const padSticks = () => (/swapSticks|both/.test(AI.settings.padLayout) ? "right stick moves, left stick looks" : "left stick moves, right stick looks");
   const withKeys = (text) => text.replace(/\{(\w+)\}/g, (m, a) => (a in AI.settings.keys ? keyOf(a) : m));
   const in3D = () => !!E && !$("#hud").hidden && (S.phase === "practice" || S.phase === "p1" || S.phase === "p2");
@@ -115,6 +120,7 @@
   }
 
   function openPanel(html, cls = "", kind = "") {
+    cancelPadCapture();
     const p = $("#panel");
     p.className = cls;
     p.dataset.kind = kind;
@@ -132,6 +138,7 @@
   }
 
   function closePanel(silent) {
+    cancelPadCapture();
     const p = $("#panel");
     if (p.hidden) return;
     p.hidden = true;
@@ -179,8 +186,9 @@
           <li><strong>Inspect or open:</strong> point at it and click, or press <kbd>Space</kbd>.</li>
           <li><strong>Try it yourself:</strong> <kbd>1</kbd> walk, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision.</li>
           <li><strong>Checklist:</strong> ${kbd("checklist")} shows every spot. You can jump to each one from there.</li>
+          <li><strong>Hear what's around you:</strong> ${kbd("describe")}. Handy with a screen reader.</li>
           <li><strong>Pause and settings:</strong> <kbd>Esc</kbd>.</li>
-          <li><strong>Controller:</strong> sticks move and look, <strong>${padBtn("A")}</strong> uses things, <strong>Start</strong> pauses.</li>
+          <li><strong>Controller:</strong> sticks move and look, <strong>${padOf("use")}</strong> uses things, <strong>${padOf("describe")}</strong> says what's around you, <strong>Start</strong> pauses.</li>
         </ul>
       </div>
       <p class="small">${esc(T.costNote)}</p>
@@ -965,8 +973,9 @@
         <li><strong>Move:</strong> ${kbd("forward", "left", "back", "right")} or arrow keys. ${kbd("run")} goes faster.</li>
         <li><strong>Inspect, open doors, press buttons:</strong> point the crosshair at it and click, or press <kbd>Space</kbd> or <kbd>Enter</kbd>.</li>
         ${S.phase === "p2" ? "" : `<li><strong>Modes:</strong> <kbd>1</kbd> walk, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision.</li><li><strong>Checklist:</strong> ${kbd("checklist")}. Use "Go there" to jump to any spot.</li>`}
+        <li><strong>Hear what's around you:</strong> ${kbd("describe")} says where your goal is and what you can use nearby, with how far and which way.</li>
         <li><strong>Pause, settings, free the mouse:</strong> <kbd>Esc</kbd>.</li>
-        <li><strong>Controller:</strong> ${padSticks()}, <strong>${padBtn("A")}</strong> uses things, <strong>${padBtn("B")}</strong> goes back, <strong>Start</strong> pauses${S.phase === "p2" ? "" : ", <strong>Y</strong> checklist, <strong>LB</strong> / <strong>RB</strong> change mode"}.</li>
+        <li><strong>Controller:</strong> ${padSticks()}, <strong>${padOf("use")}</strong> uses things, <strong>${padOf("back")}</strong> goes back, <strong>Start</strong> pauses, <strong>${padOf("describe")}</strong> says what's around you${S.phase === "p2" ? "" : `, <strong>${padOf("checklist")}</strong> checklist, <strong>${padOf("modePrev")}</strong> / <strong>${padOf("modeNext")}</strong> change mode`}.</li>
       </ul>
       <p class="small">${esc(T.disclaimer)}</p>
       <div class="panel-foot"><button data-act="pause">Back</button><button class="primary" data-act="closePanel">Back to the game</button></div>`, "center", "help");
@@ -1056,6 +1065,10 @@
       <p class="small">Choose a button, then press the key you want. <kbd>Esc</kbd> cancels. The arrow keys always move too.</p>
       <div class="keys-grid">${AI.KEY_ACTIONS.map(([a, label]) => `<div class="set-row key"><span id="keylbl-${a}">${esc(label)}</span><button type="button" class="keybtn" data-act="rebind" data-arg="${a}" aria-labelledby="keylbl-${a} keyval-${a}"><span id="keyval-${a}">${esc(AI.keyName(st.keys[a]))}</span></button></div>`).join("")}</div>
       <p class="small" id="key-msg" role="status" aria-live="polite"></p>
+      <h3>Controller buttons</h3>
+      <p class="small">Choose an action, then press the controller button you want for it. <strong>Start</strong> or <kbd>Esc</kbd> cancels. Start always pauses, and the D-pad and left stick move through menus.</p>
+      <div class="keys-grid">${AI.PAD_ACTIONS.map(([a, label]) => `<div class="set-row key"><span id="padlbl-${a}">${esc(label)}</span><button type="button" class="keybtn" data-act="rebindPad" data-arg="${a}" aria-labelledby="padlbl-${a} padval-${a}"><span id="padval-${a}">${esc(padOf(a))}</span></button></div>`).join("")}</div>
+      <p class="small" id="pad-msg" role="status" aria-live="polite"></p>
       <div class="panel-foot"><button data-act="resetSettings">Reset to defaults</button><button class="primary" data-act="${fromPause ? "pause" : "settingsBack"}">${fromPause ? "Back" : "Done"}</button></div>`;
   }
 
@@ -1090,6 +1103,63 @@
     addEventListener("keydown", onKeyCapture, true);
   }
 
+  // Wait for the next controller button and give it to an action.
+  const refreshPadLabels = () => {
+    for (const [a] of AI.PAD_ACTIONS) {
+      const el = document.getElementById("padval-" + a);
+      if (el) el.textContent = padOf(a);
+    }
+  };
+  function rebindPad(action) {
+    const btn = document.querySelector(`[data-act="rebindPad"][data-arg="${action}"]`);
+    const msg = $("#pad-msg");
+    if (!btn) return;
+    const label = (a) => (AI.PAD_ACTIONS.find((x) => x[0] === a) || [a, a])[1];
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter((p) => p && p.connected) : [];
+    if (!pads.length) {
+      if (msg) msg.textContent = "No controller found. Connect one, press any button on it, then try again.";
+      return;
+    }
+    cancelPadCapture();
+    btn.classList.add("listening");
+    btn.querySelector("span").textContent = "Press a button…";
+    if (msg) msg.textContent = `Press the controller button for ${label(action)}.`;
+    let timer = null;
+    const done = (text) => {
+      E.padCapture = null;
+      padCaptureEnd = null;
+      clearTimeout(timer);
+      removeEventListener("keydown", onEsc, true);
+      btn.classList.remove("listening");
+      refreshPadLabels();
+      if (text && msg && msg.isConnected) msg.textContent = text;
+      if (text && btn.isConnected) btn.focus();
+    };
+    function onEsc(e) {
+      if (e.code !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      done("No change.");
+    }
+    padCaptureEnd = () => done("");
+    addEventListener("keydown", onEsc, true);
+    timer = setTimeout(() => done("No change. No button was pressed."), 8000);
+    E.padCapture = (i) => {
+      if (i === 8 || i === 9) return done("No change.");
+      const r = AI.bindPad(action, i), nm = padName(i);
+      if (!r.ok) {
+        const why = {
+          reserved: `${nm} is for pausing. Pick another button.`,
+          dpad: `${label(action)} works in menus too, where the D-pad moves around. Pick a button that isn't on the D-pad.`,
+          swapToDpad: `${nm} is ${label(r.other || "")}, which can't move to the D-pad. Pick another button, or move ${label(r.other || "")} first.`,
+        }[r.why];
+        return done(why || "That button can't be used. Pick another one.");
+      }
+      sfx("click");
+      done(r.other ? `${label(action)} is now ${padOf(action)}. ${label(r.other)} moved to ${padOf(r.other)}.` : `${label(action)} is now ${padOf(action)}.`);
+    };
+  }
+
   function showSettings() {
     if (in3D()) {
       openPanel(settingsHTML(true), "center", "settings");
@@ -1115,6 +1185,7 @@
     const v = el.type === "checkbox" ? el.checked : typeof def === "number" ? +el.value : el.value;
     if (AI.settings[k] === v) return;
     AI.setSetting(k, v);
+    if (k === "padLayout") refreshPadLabels();
     // the reduce-motion switch also turns head bob off, as most people expect
     if (k === "reduceMotion" && v && AI.settings.headBob) {
       AI.setSetting("headBob", false);
@@ -1128,6 +1199,84 @@
       el.setAttribute("aria-valuetext", txt);
     }
     if (k === "sfx" || k === "master") sfx("click");
+  }
+
+  // ================================================================ say what's around you
+  // One key reads out where you're headed and what you can use nearby, so you can play without seeing the screen.
+  // Distances in feet: whole feet up close, steps of 5 farther away. The compass uses the same numbers.
+  const ftOf = (m) => {
+    const f = m * 3.281;
+    return f < 30 ? Math.max(1, Math.round(f)) : Math.round(f / 5) * 5;
+  };
+  const feet = (m) => {
+    const f = ftOf(m);
+    return f === 1 ? "1 foot" : `${f} feet`;
+  };
+  function whereIs(x, z) {
+    const P = E.player, dx = x - P.x, dz = z - P.z;
+    const fwd = -Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz;
+    const right = Math.cos(P.yaw) * dx - Math.sin(P.yaw) * dz;
+    const a = (Math.atan2(right, fwd) * 180) / Math.PI, A = Math.abs(a), side = a > 0 ? "right" : "left";
+    const dir = A <= 20 ? "straight ahead" : A <= 60 ? `ahead on your ${side}` : A <= 120 ? `to your ${side}` : A <= 160 ? `behind you on your ${side}` : "behind you";
+    return `${feet(Math.hypot(dx, dz))} ${dir}`;
+  }
+  function pickName(p) {
+    if (p.type === "spot") {
+      const s = spotById(p.id);
+      return s ? `${s.name}${inspected(s) ? " (inspected)" : " (not inspected yet)"}` : "";
+    }
+    const m = /^Click (the |to )?(.*)$/i.exec(p.prompt || "");
+    if (p.type === "door") {
+      const d = E.world.doors[p.id];
+      return m && m[1] === "to " ? `A door to ${m[2]}` : `A door, ${d && d.isOpen ? "open" : "closed"}`;
+    }
+    if (p.type === "button") return !m ? "A button" : m[1] === "to " ? `A button to ${m[2]}` : `A ${m[2]}`;
+    return p.prompt || "";
+  }
+  function describeAround() {
+    if (!in3D() || E.paused || !$("#panel").hidden) return "";
+    const P = E.player, W = E.world, parts = [];
+    let named = null; // a spot already named above, so it isn't said twice
+    // where you're headed
+    if (S.phase === "p2" && S.run) {
+      const o = S.loc.visitors[S.visitor].objectives[S.run.obj];
+      if (o) parts.push(`Goal: ${o.text}${E.beaconPos ? `, ${whereIs(E.beaconPos[0], E.beaconPos[1])}` : ""}.`);
+    } else if (S.phase === "p1") {
+      const all = spotsOf(), left = all.filter((s) => !inspected(s));
+      let near = null, best = Infinity;
+      for (const s of left) {
+        const d = Math.hypot(s.pos[0] - P.x, s.pos[2] - P.z);
+        if (d < best) [best, near] = [d, s];
+      }
+      parts.push(`Inspected ${all.length - left.length} of ${all.length} spots.` + (near ? ` Nearest one left: ${near.name}, ${whereIs(near.pos[0], near.pos[2])}.` : ""));
+      named = near && near.id;
+    } else if (S.phase === "practice" && S.practice) {
+      const step = S.loc.steps[S.practice.step];
+      if (step) parts.push(`Practice: ${withKeys(step.text)}`.replace(/\s*$/, "").replace(/([^.!?)])$/, "$1."));
+      if (E.beaconPos) parts.push(`Your target is ${whereIs(E.beaconPos[0], E.beaconPos[1])}.`);
+    }
+    // what's in front of you
+    const ahead = E.clearAhead(12);
+    parts.push(ahead >= 11 ? "The way ahead is clear for at least 35 feet." : ahead < 0.35 ? "Something solid is right in front of you." : `Something solid is ${feet(ahead)} straight ahead.`);
+    // things you can see and use, nearest first
+    const seen = [];
+    for (const p of W.picks) {
+      if (p.enabled && !p.enabled()) continue;
+      if (p.type === "spot" && p.id === named) continue;
+      const cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2, d = Math.hypot(cx - P.x, cz - P.z);
+      if (d > 12 || Math.abs((p.y0 + p.y1) / 2 - P.y) > 3 || !E.canSee(p)) continue;
+      const name = pickName(p);
+      if (name) seen.push({ d, x: cx, z: cz, type: p.type, text: `${name}, ${whereIs(cx, cz)}` });
+    }
+    // a door that is also a spot to inspect is named once, as the spot
+    const spotsAt = seen.filter((t) => t.type === "spot");
+    if (named) spotsAt.push({ x: spotById(named).pos[0], z: spotById(named).pos[2] });
+    const list = seen.filter((t) => t.type !== "door" || !spotsAt.some((q) => Math.hypot(q.x - t.x, q.z - t.z) < 1.3));
+    list.sort((a, b) => a.d - b.d);
+    parts.push(list.length ? `You can see: ${list.slice(0, 5).map((t) => t.text).join("; ")}.` : named ? "Nothing else you can use is in sight." : "Nothing you can use is in sight.");
+    const text = parts.join(" ");
+    toast(text, "info", 9000);
+    return text;
   }
 
   // ================================================================ captions and the goal compass
@@ -1173,7 +1322,7 @@
     const fwd = -Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz;
     const right = Math.cos(P.yaw) * dx - Math.sin(P.yaw) * dz;
     const ang = Math.round((Math.atan2(right, fwd) * 180) / Math.PI / 3) * 3;
-    const ft = Math.max(1, Math.round((d * 3.281) / 5) * 5);
+    const ft = ftOf(d);
     const key = ang + "|" + ft + label;
     if (el.hidden) {
       el.hidden = false;
@@ -1228,6 +1377,7 @@
       if (in3D() && !panelOpen) {
         if (btn === "y") onKey({ code: AI.settings.keys.checklist });
         if (btn === "x") onKey({ code: AI.settings.keys.help });
+        if (btn === "describe") describeAround();
         if (btn === "lb" || btn === "rb") {
           const order = ["walk", "chair", "lowvision"];
           const i = order.indexOf(E.player.mode);
@@ -1347,6 +1497,7 @@
     if (S.phase === "p2" && /^Digit[123]$/.test(c)) toast(`You're playing as ${AI.VISITORS[S.visitor].name}. The inspector modes are off in Phase 2.`, "info", 3000);
     if (c === AI.settings.keys.checklist && (S.phase === "p1" || S.phase === "practice")) checklistPanel();
     if (c === AI.settings.keys.help) helpPanel();
+    if (c === AI.settings.keys.describe) describeAround();
   }
 
   let lastYaw = null;
@@ -1397,6 +1548,7 @@
     restart: () => confirmRestart(),
     quit: () => confirmQuit(),
     rebind: (a) => rebind(a),
+    rebindPad: (a) => rebindPad(a),
     restartYes: () => restartPhase(),
   };
 
@@ -1487,7 +1639,7 @@
   }
 
   // Test hooks for automated playtests.
-  AI.debug = { S, ACTS, meet, objDone, spotById, inspectPanel, points, spent, isFixed, startP1, startP2, showReport, showEnd, chooseFix, answer, chooseTool, onClick, toast };
+  AI.debug = { S, ACTS, describeAround, meet, objDone, spotById, inspectPanel, points, spent, isFixed, startP1, startP2, showReport, showEnd, chooseFix, answer, chooseTool, onClick, toast };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

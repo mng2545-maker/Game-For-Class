@@ -167,6 +167,59 @@ const { launch, openGame, suite, sleep } = require("./lib");
   });
   T.check("controller layout: swapped A/B and sticks work", swap.opened === "pause" && swap.closed && swap.turned > 0.05, swap);
 
+  // each controller action can move to any button
+  const remap = await ev(async () => {
+    const frames = (n) => new Promise((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    const gp = { connected: true, id: "test pad", index: 0, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [gp];
+    const press = async (i) => { gp.buttons[i].pressed = true; await frames(3); gp.buttons[i].pressed = false; await frames(3); };
+    const btn = (a) => document.querySelector(`[data-act="rebindPad"][data-arg="${a}"]`);
+    const msg = () => document.querySelector("#pad-msg").textContent;
+    const out = {};
+    AI.debug.ACTS.pause();
+    document.querySelector('#panel [data-act="settings"]').click();
+    btn("describe").click();
+    out.waiting = btn("describe").classList.contains("listening");
+    await press(7);
+    out.bound = AI.settings.padButtons.describe === 7 && document.getElementById("padval-describe").textContent === "RT";
+    out.saved = JSON.parse(localStorage.getItem("accessInspector.settings.v1")).padButtons.describe === 7;
+    btn("checklist").click();
+    await press(2); // X belongs to "Show the controls", so the two swap
+    out.swapped = AI.settings.padButtons.checklist === 2 && AI.settings.padButtons.help === 3;
+    out.swapMsg = msg();
+    btn("use").click();
+    await press(13); // D-pad down: refused, because Use works in menus
+    out.dpadRefused = AI.settings.padButtons.use === 0 && /D-pad/.test(msg());
+    btn("back").click();
+    await press(9); // Start cancels
+    out.startCancels = AI.settings.padButtons.back === 1 && msg() === "No change." && document.querySelector("#panel").dataset.kind === "settings";
+    btn("back").click();
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", key: "Escape", bubbles: true }));
+    out.escCancels = AI.engine.padCapture === null && msg() === "No change." && document.querySelector("#panel").dataset.kind === "settings";
+    btn("back").click();
+    AI.debug.ACTS.pause(); // leaving Settings ends the wait
+    out.leaveEnds = AI.engine.padCapture === null;
+    AI.debug.ACTS.closePanel();
+    await frames(3);
+    document.querySelector("#toasts").innerHTML = "";
+    await press(7);
+    out.worksInGame = /Inspected \d+ of/.test(document.querySelector("#toasts").textContent);
+    AI.debug.ACTS.help && AI.debug.ACTS.help();
+    out.helpText = /RT<\/strong> says what's around you/.test(document.querySelector("#panel").innerHTML) && /X<\/strong> checklist/.test(document.querySelector("#panel").innerHTML);
+    AI.debug.ACTS.closePanel();
+    AI.bindPad("describe", 12);
+    AI.bindPad("checklist", 3);
+    navigator.getGamepads = () => [];
+    out.reset = AI.settings.padButtons.describe === 12 && AI.settings.padButtons.checklist === 3 && AI.settings.padButtons.help === 2;
+    return out;
+  });
+  T.check("controller buttons: press a button to give it to an action, and it saves", remap.waiting && remap.bound && remap.saved, remap);
+  T.check("controller buttons: taking another action's button swaps them, and says so", remap.swapped && /moved to Y/.test(remap.swapMsg), remap.swapMsg);
+  T.check("controller buttons: Use can't go on the D-pad (it moves through menus)", remap.dpadRefused);
+  T.check("controller buttons: Start or Esc cancels, and leaving Settings ends the wait", remap.startCancels && remap.escCancels && remap.leaveEnds);
+  T.check("controller buttons: the new button works in the game, and the help text shows it", remap.worksInGame && remap.helpText);
+  T.check("controller buttons: put back", remap.reset);
+
   // ---------------------------------------------------------------- graphics card reset
   const cl = await ev(async () => {
     const ext = AI.engine.renderer.getContext().getExtension("WEBGL_lose_context");
@@ -227,6 +280,36 @@ const { launch, openGame, suite, sleep } = require("./lib");
   await ev(() => document.querySelector('#panel [data-act="pause"]').click());
   T.check("cancel goes back to the pause menu", (await panel()) === "pause");
   await ev(() => AI.debug.ACTS.closePanel());
+
+  // ---------------------------------------------------------------- say what's around you (screen readers)
+  await ev(() => AI.debug.ACTS.practice());
+  await until(() => AI.debug.S.phase === "practice" && document.querySelector("#panel").hidden);
+  // in the room, facing the wall between it and the dark back hallway: the hallway is out of sight
+  const behindWall = await ev(() => { const E = AI.engine; E.place(0, 4, 0); E.player.vx = E.player.vz = 0; return AI.debug.describeAround(); });
+  T.check("describe: names your practice step", /^Practice: Look around/.test(behindWall), behindWall.slice(0, 90));
+  T.check("describe: lists things you can see, with distance and direction", /You can see: .*\d+ feet (straight ahead|ahead on your (left|right)|to your (left|right))/.test(behindWall));
+  T.check("describe: leaves out things behind a wall", !/Back hallway lighting/.test(behindWall));
+  const inHall = await ev(() => { const E = AI.engine; E.place(2.5, -6.8, Math.PI / 4); return AI.debug.describeAround(); });
+  T.check("describe: lists them once you can see them", /Back hallway lighting \(not inspected yet\), \d+ feet/.test(inHall), inHall.slice(-120));
+  const wallNear = await ev(() => { const E = AI.engine; E.place(0, 5.4, Math.PI); return AI.debug.describeAround(); });
+  T.check("describe: warns about a wall right in front of you", /Something solid is (right in front of you|\d+ feet? straight ahead)/.test(wallNear));
+  const keyed = await ev(async () => {
+    document.querySelector("#toasts").innerHTML = "";
+    document.dispatchEvent(new KeyboardEvent("keydown", { code: AI.settings.keys.describe, bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent("keyup", { code: AI.settings.keys.describe, bubbles: true }));
+    await new Promise((r) => setTimeout(r, 50));
+    const viaKey = document.querySelector("#toasts").textContent;
+    document.querySelector("#toasts").innerHTML = "";
+    AI.engine.emit("pad", "describe");
+    return { viaKey, viaPad: document.querySelector("#toasts").textContent, live: document.querySelector("#toasts").getAttribute("aria-live") };
+  });
+  T.check(`describe: the ${await ev(() => AI.keyName(AI.settings.keys.describe))} key and D-pad up both read it out, in a live region`, /Practice: /.test(keyed.viaKey) && /Practice: /.test(keyed.viaPad) && keyed.live === "polite", keyed);
+  await ev(() => { const S = AI.debug.S; S.practice.look = 5; });
+  await until(() => AI.debug.S.practice.step > 0);
+  const target = await ev(() => AI.debug.describeAround());
+  T.check("describe: says which way your practice target is", /Your target is \d+ feet/.test(target), target.slice(0, 120));
+  const goal = await ev(async () => { AI.debug.startP1("zoo"); AI.debug.startP2("maya"); await new Promise((r) => setTimeout(r, 1500)); AI.debug.ACTS.closePanel(); return AI.debug.describeAround(); });
+  T.check("describe: in a visit, says where the goal is", /^Goal: .+, \d+ feet/.test(goal), goal.slice(0, 80));
 
   // ---------------------------------------------------------------- touch screens
   const tc = await ev(async () => {

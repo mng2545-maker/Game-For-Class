@@ -9,7 +9,7 @@ Each item says how it was checked:
 
 Scoring: Pass = 1, Partial = ½, Not yet = 0.
 
-**Latest result: 94%** (51 pass, 3 partial, 2 not yet, out of 56). Automated tests: 166 checks in 6 suites, all passing (smoke 12, physics 37, systems 59, accessibility 35, practice 11, visitors 12).
+**Latest result: 96%** (53 pass, 1 partial, 2 not yet, out of 56). Automated tests: 180 checks in 6 suites, all passing (smoke 12, physics 37, systems 73, accessibility 35, practice 11, visitors 12).
 
 ## 1. Stability
 
@@ -46,7 +46,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0.
 | 19 | Keys can be changed, and help text shows your keys | Pass | Test: `systems` |
 | 20 | Look speed and invert up and down | Pass | Test: `systems` |
 | 21 | Works when the browser won't lock the mouse (drag to look) | Pass | Code |
-| 22 | Controller buttons can be changed | Partial | Test: `systems`. Settings has layouts: swap A and B, swap the sticks for left-handed play, or both. You can't move every button one by one. |
+| 22 | Controller buttons can be changed | Pass | Test: `systems`. Settings → Controller buttons moves each action to any button (two actions swap if they'd share one). Layouts also swap A and B, or the sticks for left-handed play. Start always pauses, and Use and Back stay off the D-pad because it moves through menus. |
 | 23 | Touch screens and tablets | Pass | Test: `systems`. The left side of the screen is a stick for moving, you drag anywhere else to look, and you tap something to use it. The HUD has a Menu button and mode buttons you can tap. |
 
 ## 4. Menus and screen
@@ -85,7 +85,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0.
 | 43 | Head bob on or off, and field of view, to help with motion sickness | Pass | Test: `systems` |
 | 44 | Nothing is shown by color alone: markers and results always have words or a symbol | Pass | Code |
 | 45 | Menus and messages work with a screen reader | Pass | Code and `a11y`: plain HTML, labeled controls, messages announced |
-| 46 | The 3D world itself is described for screen reader users | Partial | Every spot is described in words when you inspect it, but walking around isn't narrated. |
+| 46 | The 3D world itself is described for screen reader users | Pass | Test: `systems`. Press T (or D-pad up) to hear your goal, what's in front of you, and the doors, buttons and spots you can see, with how far and which way. Things behind walls are left out. Every spot is also described in words when you inspect it. |
 | 47 | Nothing needs fast reactions or exact timing | Pass | Code: there are no timed button presses. When the elevator doors close too fast, that's a story choice, not a reflex test. |
 | 48 | Help getting around: "Go there" in the checklist, the compass, and the Stuck? option | Pass | Test: `systems` |
 
@@ -115,6 +115,4 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0.
 ## What's left
 
 1. Play it on real school computers and tablets, in each browser (items 15 and 56).
-2. Let players move each controller button one by one (item 22).
-3. Describe the 3D world for screen reader users as they walk (item 46).
-4. Add the missing source links (item 52).
+2. Add the missing source links (item 52). The official sites couldn't be reached from the computer this was built on, so the exact links and access dates still need to be added by hand.

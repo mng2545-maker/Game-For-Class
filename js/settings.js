@@ -26,12 +26,25 @@
     keys: null, // filled in below
   };
   // Keyboard actions you can rebind in Settings. Arrow keys also move, unless you give one a job.
-  const KEY_DEFAULTS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", turnLeft: "KeyQ", turnRight: "KeyE", lookUp: "KeyR", lookDown: "KeyF", run: "ShiftLeft", checklist: "KeyC", help: "KeyH" };
+  const KEY_DEFAULTS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", turnLeft: "KeyQ", turnRight: "KeyE", lookUp: "KeyR", lookDown: "KeyF", run: "ShiftLeft", checklist: "KeyC", help: "KeyH", describe: "KeyT" };
   DEFAULTS.keys = KEY_DEFAULTS;
+  // Controller buttons for each action, by their standard number (0 is A). Start and View always pause,
+  // and the D-pad and left stick move through menus.
+  const PAD_DEFAULTS = { use: 0, back: 1, checklist: 3, help: 2, modePrev: 4, modeNext: 5, describe: 12 };
+  DEFAULTS.padButtons = PAD_DEFAULTS;
+  AI.PAD_ACTIONS = [
+    ["use", "Use, inspect, open"], ["back", "Back"], ["checklist", "Open the checklist"], ["help", "Show the controls"],
+    ["modePrev", "Previous mode"], ["modeNext", "Next mode"], ["describe", "Say what's around you"],
+  ];
+  AI.PAD_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Start", "Left stick press", "Right stick press", "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Home"];
+  AI.PAD_RESERVED = [8, 9, 16];
+  const PAD_MENU = ["use", "back"]; // these work in menus too, so they can't be on the D-pad
+  const isDpad = (i) => i >= 12 && i <= 15;
   AI.KEY_ACTIONS = [
     ["forward", "Move forward"], ["back", "Move back"], ["left", "Step left"], ["right", "Step right"],
     ["turnLeft", "Turn left"], ["turnRight", "Turn right"], ["lookUp", "Look up"], ["lookDown", "Look down"],
     ["run", "Move faster (hold)"], ["checklist", "Open the checklist"], ["help", "Show the controls"],
+    ["describe", "Say what's around you"],
   ];
   // Keys the game already uses for something fixed.
   AI.RESERVED_KEYS = ["Escape", "Enter", "NumpadEnter", "Space", "Tab", "Digit1", "Digit2", "Digit3", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "MetaLeft", "MetaRight"];
@@ -63,6 +76,9 @@
   const settings = { ...DEFAULTS };
   for (const k of Object.keys(DEFAULTS)) if (saved[k] !== undefined && typeof saved[k] === typeof DEFAULTS[k]) settings[k] = saved[k];
   settings.keys = { ...KEY_DEFAULTS, ...(saved.keys && typeof saved.keys === "object" ? saved.keys : {}) };
+  settings.padButtons = { ...PAD_DEFAULTS };
+  if (saved.padButtons && typeof saved.padButtons === "object")
+    for (const a of Object.keys(PAD_DEFAULTS)) if (Number.isInteger(saved.padButtons[a]) && saved.padButtons[a] >= 0 && saved.padButtons[a] < 32) settings.padButtons[a] = saved.padButtons[a];
   // The operating system's "reduce motion" choice is the default.
   if (saved.reduceMotion === undefined && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     settings.reduceMotion = true;
@@ -88,9 +104,24 @@
     AI.setSetting("keys", keys);
     return other || true;
   };
+  // Give a controller action a new button. If another action had it, the two swap.
+  // Returns { ok, other } or { ok: false, why }.
+  AI.bindPad = (action, i) => {
+    if (!(action in PAD_DEFAULTS) || !Number.isInteger(i)) return { ok: false, why: "bad" };
+    if (AI.PAD_RESERVED.includes(i)) return { ok: false, why: "reserved" };
+    if (PAD_MENU.includes(action) && isDpad(i)) return { ok: false, why: "dpad" };
+    const pb = { ...settings.padButtons };
+    const other = Object.keys(pb).find((a) => a !== action && pb[a] === i);
+    if (other && PAD_MENU.includes(other) && isDpad(pb[action])) return { ok: false, why: "swapToDpad", other };
+    if (other) pb[other] = pb[action];
+    pb[action] = i;
+    AI.setSetting("padButtons", pb);
+    return { ok: true, other };
+  };
   AI.resetSettings = () => {
     Object.assign(settings, DEFAULTS);
     settings.keys = { ...KEY_DEFAULTS };
+    settings.padButtons = { ...PAD_DEFAULTS };
     write(KEY, settings);
     Object.keys(DEFAULTS).forEach((k) => listeners.forEach((fn) => fn(k, settings[k])));
   };
