@@ -85,6 +85,7 @@
 
   // ================================================================ screens
   function showScreen(html, o = {}) {
+    if (AI.Intro) AI.Intro.stop();
     closePanel(true);
     stopMeasuring();
     $("#toasts").innerHTML = ""; // messages from the 3D view don't carry over
@@ -107,6 +108,7 @@
   }
 
   function enter3D() {
+    if (AI.Intro) AI.Intro.stop();
     const fade = $("#fade");
     fade.classList.add("on", "instant");
     requestAnimationFrame(() => requestAnimationFrame(() => fade.classList.remove("on", "instant")));
@@ -175,7 +177,7 @@
         <p class="tagline">${esc(T.tagline)}</p>
         <div class="row">
           ${saved ? `<button class="primary" data-act="continue">Continue: ${esc(AI.LOCATIONS[saved.loc].name)}, ${saved.stage === "p1" ? "inspection" : "visits"}</button>` : ""}
-          <button class="${saved ? "" : "primary"}" data-act="slides">Start with CHEC 101</button>
+          <button class="${saved ? "" : "primary"}" data-act="intro">Start with CHEC 101</button>
           <button data-act="select">${saved ? "Choose a place" : "Skip to choosing a place"}</button>
           <button data-act="settings">Settings</button>
           <button data-act="rewards">Rewards${AI.progress && AI.progress.pet ? ` · ${esc(AI.progress.pet.name)}` : ""}</button>
@@ -223,6 +225,19 @@
     return icons[t];
   }
 
+  // The CHEC 101 intro "video" (js/intro.js). Skipping it, or finishing it, goes to the slides.
+  function showIntro() {
+    if (!AI.Intro) return ACTS.slides();
+    S.phase = null;
+    const returning = !!(AI.progress && AI.progress.introSeen);
+    showScreen(`<div id="intro-host"></div>`, { solid: true });
+    AI.Intro.mount($("#intro-host"), {
+      returning,
+      onSeen: () => AI.setIntroSeen && AI.setIntroSeen(true),
+      onExit: () => ACTS.slides(),
+    });
+  }
+
   function showSlide() {
     const n = AI.SLIDES.length, sl = AI.SLIDES[S.slide];
     showScreen(`
@@ -246,6 +261,7 @@
           <button class="primary" data-act="slideNext">${S.slide < n - 1 ? "Next" : "Start the practice room"}</button>
         </div>
       </div>
+      <p class="small"><button data-act="intro" style="min-height:40px;font-size:0.85rem">Watch the intro again</button></p>
     `, { solid: true });
   }
 
@@ -1608,6 +1624,7 @@
       return closePanel();
     }
     if (in3D()) return pauseMenu();
+    if (AI.Intro && AI.Intro.active()) return AI.Intro.skip();
     if (!$("#screen").hidden && $("#screen .settings-card")) return ACTS.settingsBack();
   }
 
@@ -1940,6 +1957,9 @@
     title: () => showTitle(),
     continue: () => continueRun(),
     mode: (m) => { onKey({ code: "Digit" + (["walk", "chair", "lowvision"].indexOf(m) + 1) }); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); },
+    intro: () => showIntro(),
+    introNext: () => AI.Intro && AI.Intro.next(),
+    introSkip: () => AI.Intro && AI.Intro.skip(),
     slides: () => { S.slide = 0; showSlide(); },
     slideNext: () => { if (S.slide < AI.SLIDES.length - 1) { S.slide++; showSlide(); } else startPractice(); },
     slideBack: () => { if (S.slide) { S.slide--; showSlide(); } else showTitle(); },

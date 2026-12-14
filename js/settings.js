@@ -157,7 +157,12 @@
   progress.best = progress.best || {};
   progress.rewards = progress.rewards && typeof progress.rewards === "object" ? progress.rewards : {};
   if (progress.pet && (typeof progress.pet !== "object" || !progress.pet.name)) delete progress.pet;
+  progress.introSeen = progress.introSeen === true; // watched or skipped the CHEC 101 intro video
   AI.progress = progress;
+  AI.setIntroSeen = (seen = true) => {
+    progress.introSeen = !!seen;
+    AI.saveProgress();
+  };
   // Unlock every reward this score reaches. Returns the ones that are new.
   AI.grantRewards = (pct) => {
     const fresh = [];

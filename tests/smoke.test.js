@@ -45,6 +45,22 @@ const { launch, openGame, suite } = require("./lib");
   });
   T.check("every online source has an exact link and a checked date", src.allHaveUrl && src.shown === src.items && src.safe && src.dated, src);
 
+  // The CHEC 101 intro: every scene shows, then Skip leads to the slides and the slides to the practice room.
+  const intro = await page.evaluate(() => {
+    const D = AI.debug;
+    D.ACTS.intro();
+    const first = AI.Intro.state();
+    const seen = [];
+    for (let i = 0; i < first.scenes; i++) {
+      AI.Intro.go(i);
+      seen.push(!!document.querySelector("#screen .intro svg[role=img]") && document.querySelector(".intro-caption").textContent.length > 10);
+    }
+    D.ACTS.introSkip();
+    const slides = !!document.querySelector("#screen .slide") && !!document.querySelector('#screen [data-act="intro"]');
+    return { scenes: first.scenes, seen: seen.every(Boolean), slides, intro: AI.Intro.active() };
+  });
+  T.check("intro: all scenes draw, and Skip goes to the slides", intro.scenes >= 5 && intro.seen && intro.slides && !intro.intro, intro);
+
   await page.evaluate(() => AI.debug.ACTS.practice());
   await page.waitForTimeout(500);
   T.check("practice room starts", await page.evaluate(() => AI.debug.S.phase === "practice"));
@@ -70,7 +86,7 @@ const { launch, openGame, suite } = require("./lib");
   // The title screen, after all that, still works.
   await page.evaluate(() => AI.debug.ACTS.title && AI.debug.ACTS.title());
   await page.waitForTimeout(300);
-  T.check("back to the title screen", await page.evaluate(() => !!document.querySelector('#screen [data-act="slides"], #screen [data-act="select"]')));
+  T.check("back to the title screen", await page.evaluate(() => !!document.querySelector('#screen [data-act="intro"], #screen [data-act="select"]')));
 
   await browser.close();
   T.done(errors);
