@@ -9,7 +9,7 @@ Each item says how it was checked:
 
 Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outside review, but every item marked Test can be checked again by anyone: run `npm test` in `tests/`.
 
-**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 9 suites. On the latest version: smoke 13, physics 37, systems 87, accessibility 38, practice 20, gameplay 31 and visitors 12 pass. Performance (63) and other browsers (34) last passed before the new controls and pet and are re-run before each release.
+**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 11 suites, 467 checks. On the latest version, every suite passes: smoke 21, physics 37, elevator 29, systems 87, accessibility 57, practice 20, intro 76, gameplay 31, performance 63, other browsers 34 and visitors 12.
 
 ## 1. Stability
 
@@ -34,7 +34,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 12 | Movement math is cheap | Pass | Test: `physics` (well under 0.5 ms a frame) |
 | 13 | Automatic quality lowers the resolution when frames slow down and raises it when there's room | Pass | Test: `systems` feeds it slow frames, then fast ones: it drops to 60%, climbs back to 100%, and saves where it settled. Next time the game opens it starts there, so a slower laptop doesn't stutter for the first few seconds while it adjusts. |
 | 14 | Quality presets: Automatic, Low, Medium, High | Pass | Test: `systems` |
-| 15 | Holds 60 frames a second on a typical classroom laptop | Partial | Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 1.9 to 2.9 ms of JavaScript and garbage collection 0.2 to 0.3% of the time. A few single frames took longer, up to 20.7 ms in the measured run. That is under the test's 33 ms limit but would show as one skipped frame at 60 fps. A profile showed those slow frames came from the test machine drawing with software on 4 shared cores, not from the game's code. The graphics load is small for built-in laptop graphics: at most 282 draw calls (parked cars, benches and people are merged with the rest of the scenery, which cut draw calls by about a third), 61,000 triangles and 58 MB of textures. See "Measured performance" below. Not yet timed on a real school laptop, because the test machine has no graphics chip. To make that quick, the game has a built-in speed test (**Settings → Test this computer**, tested in `systems` and `browsers`). It times real frames, including the graphics chip's work, at all three places and gives a plain verdict and a result to copy. |
+| 15 | Holds 60 frames a second on a typical classroom laptop | Partial | Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2.2 to 3.8 ms of JavaScript and garbage collection 0.2 to 0.3% of the time. A few single frames took longer, up to 24.1 ms in the measured run. That is under the test's 33 ms limit but would show as one skipped frame at 60 fps. A profile showed those slow frames came from the test machine drawing with software on 4 shared cores, not from the game's code. The graphics load is small for built-in laptop graphics: at most 285 draw calls (parked cars, benches and people are merged with the rest of the scenery, which cut draw calls by about a third), 74,000 triangles and 65 MB of textures. See "Measured performance" below. Not yet timed on a real school laptop, because the test machine has no graphics chip. To make that quick, the game has a built-in speed test (**Settings → Test this computer**, tested in `systems` and `browsers`). It times real frames, including the graphics chip's work, at all three places and gives a plain verdict and a result to copy. |
 
 ## 3. Controls
 
@@ -78,7 +78,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 
 | # | Item | Result | How it was checked |
 | --- | --- | --- | --- |
-| 39 | Every screen and panel meets WCAG 2.1 A and AA (contrast, labels, headings, focus) | Pass | Test: `a11y` runs axe on 35 screens and panels |
+| 39 | Every screen and panel meets WCAG 2.1 A and AA (contrast, labels, headings, focus) | Pass | Test: `a11y` runs axe on every screen, panel and intro scene |
 | 40 | Text size: Normal, Large, Larger | Pass | Test: `systems` |
 | 41 | Captions for sounds, which you can turn off | Pass | Test: `systems` |
 | 42 | Reduce motion, on by default if your computer asks for it | Pass | Test: `systems` |
@@ -114,19 +114,19 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 
 ## Measured performance
 
-From a full `perf` run on December 13, 2026, walking and looking all the way around at every inspection spot. "Logic" is the game's own work each frame and "submit" is handing the frame to the graphics card. Both are CPU time on the test machine, which draws with software, so a real graphics chip only makes the drawing faster.
+From a full `perf` run on December 14, 2026, walking and looking all the way around at every inspection spot. "Logic" is the game's own work each frame and "submit" is handing the frame to the graphics card. Both are CPU time on the test machine, which draws with software, so a real graphics chip only makes the drawing faster.
 
 | Place | Quality | Logic ms (typical / slowest 1 in 20) | Submit ms (typical / slowest 1 in 20) | Slowest frame ms | JavaScript ms a frame | Garbage collection | Draw calls | Triangles | Textures MB | Shaders |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Maple Court | Low | 0.3 / 1.0 | 1.6 / 4.8 | 12.8 | 2.44 | 0.3% | 282 | 40,760 | 33.4 | 22 |
-| Zoo | Low | 0.2 / 0.7 | 1.3 / 2.9 | 7.4 | 1.94 | 0.3% | 177 | 60,772 | 43.4 | 22 |
-| Art Museum | Low | 0.2 / 0.7 | 1.4 / 4.9 | 8.6 | 1.94 | 0.3% | 196 | 35,706 | 45.7 | 24 |
-| Maple Court | Medium | 0.3 / 0.7 | 2.0 / 5.7 | 20.7 | 2.83 | 0.3% | 282 | 40,760 | 33.4 | 34 |
-| Zoo | Medium | 0.2 / 0.6 | 1.9 / 4.7 | 8.8 | 2.52 | 0.2% | 177 | 60,772 | 43.4 | 34 |
-| Art Museum | Medium | 0.3 / 1.1 | 2.0 / 5.0 | 12.2 | 2.44 | 0.2% | 196 | 35,706 | 45.7 | 36 |
-| Maple Court | High | 0.2 / 1.1 | 1.8 / 5.3 | 12.8 | 2.61 | 0.2% | 282 | 40,760 | 45.4 | 37 |
-| Zoo | High | 0.2 / 1.6 | 1.5 / 3.9 | 8.7 | 2.00 | 0.2% | 177 | 60,772 | 55.4 | 37 |
-| Art Museum | High | 0.3 / 0.6 | 1.9 / 5.6 | 13.4 | 2.61 | 0.2% | 196 | 35,706 | 57.7 | 39 |
+| Maple Court | Low | 0.3 / 0.7 | 2.2 / 7.3 | 24.1 | 3.49 | 0.3% | 285 | 41,687 | 36.9 | 24 |
+| Zoo | Low | 0.3 / 0.5 | 1.5 / 2.9 | 8.8 | 2.19 | 0.3% | 144 | 74,095 | 47.6 | 24 |
+| Art Museum | Low | 0.3 / 0.9 | 2.1 / 6.4 | 14.8 | 3.03 | 0.2% | 185 | 55,609 | 53.3 | 26 |
+| Maple Court | Medium | 0.3 / 0.8 | 3 / 7.6 | 17 | 3.82 | 0.2% | 285 | 41,687 | 36.9 | 37 |
+| Zoo | Medium | 0.2 / 0.4 | 2.1 / 4.7 | 21.1 | 2.88 | 0.2% | 144 | 74,095 | 47.6 | 37 |
+| Art Museum | Medium | 0.2 / 0.7 | 2.9 / 6.1 | 10.2 | 3.54 | 0.2% | 185 | 55,609 | 53.3 | 39 |
+| Maple Court | High | 0.3 / 0.6 | 2.9 / 7.7 | 20.2 | 3.72 | 0.2% | 285 | 41,687 | 48.9 | 40 |
+| Zoo | High | 0.2 / 0.5 | 2.4 / 5.3 | 23.3 | 3.02 | 0.2% | 144 | 74,095 | 59.6 | 40 |
+| Art Museum | High | 0.2 / 0.7 | 2.7 / 6.3 | 10 | 3.39 | 0.2% | 185 | 55,609 | 65.3 | 42 |
 
 The slowest frame changes from run to run (between 15 and 27 ms in earlier runs) because the test machine draws with software and shares its cores. Now and then that also pushes a 1-in-20 number over its budget for one walk, so when a timing misses, the test walks that place again and keeps the better reading. A real slowdown misses both times. The typical numbers stay steady from run to run.
 
