@@ -22,7 +22,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 5 | Still works if the browser blocks saving | Pass | Test: `systems` |
 | 6 | No memory growth from loading places again and again | Pass | Test: `smoke` (GPU geometry and texture counts stay the same) |
 | 7 | You can't get stuck: falling out of the world puts you back, and the pause menu has "Stuck? Go back to the start point" | Pass | Test: `physics`, `systems` |
-| 8 | No dead ends: every visit plays through to its end | Pass | Test: `visitors`, 12 runs |
+| 8 | No dead ends: every visit plays through to its end | Pass | Test: `visitors`, 16 runs |
 | 9 | Every room you need can be reached | Pass | Test: `visitors`. This found a sofa blocking the bedroom door at Maple Court, which is now fixed. |
 
 ## 2. Performance
@@ -34,7 +34,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 12 | Movement math is cheap | Pass | Test: `physics` (well under 0.5 ms a frame) |
 | 13 | Automatic quality lowers the resolution when frames slow down and raises it when there's room | Pass | Test: `systems` feeds it slow frames, then fast ones: it drops to 60%, climbs back to 100%, and saves where it settled. Next time the game opens it starts there, so a slower laptop doesn't stutter for the first few seconds while it adjusts. |
 | 14 | Quality presets: Automatic, Low, Medium, High | Pass | Test: `systems` |
-| 15 | Holds 60 frames a second on a typical classroom laptop | Pass | Real laptop: the built-in speed test, run on a Windows laptop with Intel Iris Xe graphics in Edge 159 (December 14, 2026), said **Smooth**: 59 to 60 fps with 100% smooth frames at all three places, and the slowest 1 in 100 frames took 17 ms. Automatic graphics drew at 75% of the screen's pixels on that laptop, to stay smooth. One frame in the whole run took 116 ms (the longest). Not yet timed on a Mac or iPad. Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2.2 to 3.8 ms of JavaScript and garbage collection 0.2 to 0.3% of the time. A few single frames took longer, up to 24.1 ms in the measured run. That is under the test's 33 ms limit but would show as one skipped frame at 60 fps. A profile showed those slow frames came from the test machine drawing with software on 4 shared cores, not from the game's code. The graphics load is small for built-in laptop graphics: at most 285 draw calls (parked cars, benches and people are merged with the rest of the scenery, which cut draw calls by about a third), 74,000 triangles and 65 MB of textures. See "Measured performance" below. The test machine itself has no graphics chip, so the real-laptop run above is the evidence for the graphics chip's share. The game has a built-in speed test (**Settings → Test this computer**, tested in `systems` and `browsers`). It times real frames, including the graphics chip's work, at all three places and gives a plain verdict and a result to copy. |
+| 15 | Holds 60 frames a second on a typical classroom laptop | Pass | Real laptop: the built-in speed test, run on a Windows laptop with Intel Iris Xe graphics in Edge 159 (December 14, 2026), said **Smooth**: 59 to 60 fps with 100% smooth frames at all three places, and the slowest 1 in 100 frames took 17 ms. Automatic graphics drew at 75% of the screen's pixels on that laptop, to stay smooth. One frame in the whole run took 116 ms (the longest). Not yet timed on a Mac or iPad. Test: `perf`. At every place and quality level, the computer's share of each frame fits easily in a 60 fps frame (16.7 ms): 2.2 to 3.8 ms of JavaScript and garbage collection 0.2 to 0.3% of the time. After the textures were sent to the graphics card at load, the computer's share of the slowest frame in a full run is 12.1 ms at most (it was 24.1 ms before), under the 16.7 ms a 60 fps frame allows. The graphics load is small for built-in laptop graphics: at most 285 draw calls (parked cars, benches and people are merged with the rest of the scenery, which cut draw calls by about a third), 74,000 triangles and 65 MB of textures. See "Measured performance" below. The test machine itself has no graphics chip, so the real-laptop run above is the evidence for the graphics chip's share. The game has a built-in speed test (**Settings → Test this computer**, tested in `systems` and `browsers`). It times real frames, including the graphics chip's work, at all three places and gives a plain verdict and a result to copy. |
 
 ## 3. Controls
 
@@ -114,25 +114,41 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 
 ## Measured performance
 
-From a full `perf` run on December 14, 2026, walking and looking all the way around at every inspection spot. "Logic" is the game's own work each frame and "submit" is handing the frame to the graphics card. Both are CPU time on the test machine, which draws with software, so a real graphics chip only makes the drawing faster.
+From a full `perf` run on December 14, 2026, after the textures were sent to the graphics card at load, walking and looking all the way around at every inspection spot. "Logic" is the game's own work each frame and "submit" is handing the frame to the graphics card. Both are CPU time on the test machine, which draws with software, so a real graphics chip only makes the drawing faster.
 
 | Place | Quality | Logic ms (typical / slowest 1 in 20) | Submit ms (typical / slowest 1 in 20) | Slowest frame ms | JavaScript ms a frame | Garbage collection | Draw calls | Triangles | Textures MB | Shaders |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Maple Court | Low | 0.3 / 0.7 | 2.2 / 7.3 | 24.1 | 3.49 | 0.3% | 285 | 41,687 | 36.9 | 24 |
-| Zoo | Low | 0.3 / 0.5 | 1.5 / 2.9 | 8.8 | 2.19 | 0.3% | 144 | 74,095 | 47.6 | 24 |
-| Art Museum | Low | 0.3 / 0.9 | 2.1 / 6.4 | 14.8 | 3.03 | 0.2% | 185 | 55,609 | 53.3 | 26 |
-| Maple Court | Medium | 0.3 / 0.8 | 3 / 7.6 | 17 | 3.82 | 0.2% | 285 | 41,687 | 36.9 | 37 |
-| Zoo | Medium | 0.2 / 0.4 | 2.1 / 4.7 | 21.1 | 2.88 | 0.2% | 144 | 74,095 | 47.6 | 37 |
-| Art Museum | Medium | 0.2 / 0.7 | 2.9 / 6.1 | 10.2 | 3.54 | 0.2% | 185 | 55,609 | 53.3 | 39 |
-| Maple Court | High | 0.3 / 0.6 | 2.9 / 7.7 | 20.2 | 3.72 | 0.2% | 285 | 41,687 | 48.9 | 40 |
-| Zoo | High | 0.2 / 0.5 | 2.4 / 5.3 | 23.3 | 3.02 | 0.2% | 144 | 74,095 | 59.6 | 40 |
-| Art Museum | High | 0.2 / 0.7 | 2.7 / 6.3 | 10 | 3.39 | 0.2% | 185 | 55,609 | 65.3 | 42 |
+| Maple Court | Low | 0.2 / 0.6 | 1.4 / 4 | 9.1 | 2.06 | 0.3% | 285 | 41,687 | 36.9 | 24 |
+| Zoo | Low | 0.2 / 0.5 | 1.1 / 3.8 | 7.6 | 1.86 | 0.3% | 144 | 74,095 | 47.6 | 24 |
+| Art Museum | Low | 0.2 / 0.4 | 1.4 / 3.5 | 6.9 | 2.04 | 0.3% | 181 | 55,767 | 53.3 | 26 |
+| Penthouse | Low | 0.2 / 0.3 | 1.1 / 2.6 | 6.1 | 1.67 | 0.3% | 111 | 13,440 | 29.4 | 26 |
+| Maple Court | Medium | 0.2 / 0.5 | 2 / 5 | 12.1 | 2.63 | 0.2% | 285 | 41,687 | 36.9 | 37 |
+| Zoo | Medium | 0.2 / 0.4 | 1.5 / 2.9 | 7.7 | 2.02 | 0.2% | 144 | 74,095 | 47.6 | 37 |
+| Art Museum | Medium | 0.2 / 0.7 | 1.9 / 3.9 | 8.3 | 2.48 | 0.2% | 181 | 55,767 | 53.3 | 39 |
+| Penthouse | Medium | 0.2 / 0.6 | 1.5 / 4.1 | 6.7 | 2.09 | 0.3% | 111 | 13,440 | 29.4 | 39 |
+| Maple Court | High | 0.2 / 0.5 | 1.9 / 6 | 9.5 | 2.58 | 0.2% | 285 | 41,687 | 48.9 | 40 |
+| Zoo | High | 0.2 / 0.4 | 1.4 / 3.2 | 6.5 | 2.05 | 0.2% | 144 | 74,095 | 59.6 | 40 |
+| Art Museum | High | 0.2 / 0.4 | 1.9 / 4.5 | 8.1 | 2.69 | 0.2% | 181 | 55,767 | 65.3 | 42 |
+| Penthouse | High | 0.2 / 0.3 | 1.5 / 3.6 | 5.3 | 2.15 | 0.3% | 111 | 13,440 | 41.4 | 42 |
 
-The slowest frame changes from run to run (between 15 and 27 ms in earlier runs) because the test machine draws with software and shares its cores. Now and then that also pushes a 1-in-20 number over its budget for one walk, so when a timing misses, the test walks that place again and keeps the better reading. A real slowdown misses both times. The typical numbers stay steady from run to run.
+The slowest frame changes from run to run. Before the textures were sent up front, the slowest frame in a full run was between 15 and 27 ms; after, it is 5 to 12 ms at every place and quality level because the test machine draws with software and shares its cores. Now and then that also pushes a 1-in-20 number over its budget for one walk, so when a timing misses, the test walks that place again and keeps the better reading. A real slowdown misses both times. The typical numbers stay steady from run to run.
 
 Memory stays flat while you play: over 36 seconds of walking and turning, the page's script memory held at 13 MB and the count of shapes and textures didn't change.
 
+## Compared with public standards
+
+The checklist above is my own. These are public references it can be compared with. I used Riot's games and the Sims 4 only as references for polish, and nothing from them is copied. This is a mapping that I made, not an outside review.
+
+| Public reference | What it says | Where this game stands |
+| --- | --- | --- |
+| Riot Games, [VALORANT Shaders and Gameplay Clarity](https://technology.riotgames.com/node/110) | A frame has to render in 6.9 ms or less to meet a 144 FPS bar. | The game's own work each frame (its logic, handing the frame over, and script time) is 1.7 to 2.7 ms in the `perf` run above, under 6.9 ms. The speed test on a real Windows laptop held 60 fps with 100% smooth frames. Not tested: a 144 Hz screen, and a Mac or iPad. |
+| [Game Accessibility Guidelines](https://gameaccessibilityguidelines.com/) | Basic-tier examples: more than one way to give input, and a game-speed option. The site says the tiers help you choose what to do first and are not a score. | Mouse, keyboard, controller and touch (items 16 to 23), keys and buttons you can change (19, 22), walking speed and look speed (20), captions (41), separate volumes (38), text size (40), nothing shown by color alone (44), and a spoken description of the world (45, 46). |
+| [Xbox Accessibility Guidelines](https://learn.microsoft.com/en-us/gaming/accessibility/guidelines) | Microsoft's published guidelines for accessible games. | The same features as the row above. Not done: a point-by-point check against each numbered guideline. |
+| WCAG 2.1 A and AA | The web standard for contrast, labels and keyboard use. | Every screen and panel is checked with the axe tool (item 39). |
+
+I didn't find a published polish standard for the Sims 4, so it isn't mapped here.
+
 ## What's left
 
-1. Run **Settings → Test this computer** on a real school laptop, in Safari on a Mac or iPad, and in Edge on Windows, then copy each result into this file (items 15 and 56). It takes about 20 seconds each.
+1. Run **Settings → Test this computer** in Safari on a Mac or iPad, then copy the result into this file (item 56). It takes about 20 seconds. The Windows run in Edge is done (item 15). Running it again on that laptop would show whether the one 116 ms frame is gone.
 2. Click each source link once before presenting (item 52). They were found with a web search because the official sites couldn't be opened from the build computer.
