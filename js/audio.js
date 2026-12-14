@@ -220,11 +220,52 @@
       caption("[Crossing signal chirps: \"Walk sign is on\"]", "chirp");
     },
 
-    chime() {
+    // The elevator's arrival tone. A label (such as "3rd floor") is added to the caption.
+    chime(label) {
       if (!ctx) return;
       tone(1319, 0, 0.6, { vol: 0.07 });
       tone(1047, 0.25, 0.9, { vol: 0.07 });
-      caption("[Elevator chimes]", "chime");
+      caption(label ? `[Elevator chimes: ${label}]` : "[Elevator chimes]", "chime");
+    },
+
+    // A soft tone as the car passes a floor without stopping.
+    elevatorPass(label) {
+      if (!ctx) return;
+      tone(880, 0, 0.28, { vol: 0.03 });
+      caption(label ? `[Soft tone as the car passes the ${label}]` : "[Soft tone as the car passes a floor]", "elevpass");
+    },
+
+    // The steady hum of the motor while the car moves.
+    hum(seconds = 3.5) {
+      if (!ctx) return;
+      const t = ctx.currentTime, end = t + seconds;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.05, t + 0.5);
+      g.gain.setValueAtTime(0.05, Math.max(t + 0.6, end - 0.7));
+      g.gain.exponentialRampToValueAtTime(0.0001, end);
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 170;
+      const o = ctx.createOscillator();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(48, t);
+      o.frequency.linearRampToValueAtTime(58, t + 0.8);
+      o.frequency.setValueAtTime(58, Math.max(t + 0.9, end - 0.8));
+      o.frequency.linearRampToValueAtTime(46, end);
+      o.connect(lp);
+      const rumble = ctx.createBufferSource();
+      rumble.buffer = brownBuf;
+      rumble.loop = true;
+      const rg = ctx.createGain();
+      rg.gain.value = 0.35;
+      rumble.connect(rg).connect(lp);
+      lp.connect(g).connect(sfxBus);
+      o.start(t);
+      rumble.start(t);
+      o.stop(end + 0.05);
+      rumble.stop(end + 0.05);
+      caption("[Elevator hums]", "hum");
     },
 
     bump() {

@@ -17,68 +17,524 @@
   const DO_NOTHING = { id: "none", label: "Do nothing", cost: 0, works: false };
   const LEAVE_IT = { id: "none", label: "Leave it as it is", cost: 0, works: false };
 
-  // ------------------------------------------------------------------ helpers
-  function openElevator(api, floor, time) {
-    const d = api.E.world.doors["elev" + floor];
+  // ------------------------------------------------------------------ the elevator
+  // One car serves two shafts: the ground-floor shaft at x = ELEV_X and the 3rd-floor shaft DX meters
+  // over. While the doors are shut and the car moves, a rider is carried into the other shaft's car
+  // (same spot inside it), so the 3rd floor can stay built off to the side.
+  // The car's state lives here (not in the world), so it survives the world being rebuilt (for example
+  // when you pay for a fix). AI.elevator shows it to the automated tests.
+  const FLOOR_NAME = { 1: "ground floor", 2: "2nd floor", 3: "3rd floor" };
+  const FLOOR_MARK = { 1: "G", 2: "2", 3: "3" };
+  const RIDE_PER_FLOOR = 1.55; // seconds
+  const RIDE_EASE = 0.55; // seconds spent speeding up, and again slowing down
+  const car = (AI.elevator = {});
+
+  function resetCar() {
+    Object.assign(car, {
+      floor: 1, // where the car is (or left from)
+      pos: 1, // where it is now, 1 to 3, with a fraction while it moves
+      dir: 0, // 1 going up, -1 going down, 0 still
+      mode: "idle", // idle, closing (doors shutting before a trip) or moving
+      from: 1, dest: 1, t: 0, span: 0,
+      shown: "G", // what the floor displays say
+      queue: [], // floors the car still has to visit
+      hold: { 1: 0, 3: 0 }, // seconds until the doors on this floor start to close
+      call: { 1: 0, 3: 0 }, // call button lights (Infinity while the car is on its way)
+      lit: { 1: 0, 2: 0, 3: 0 }, // button lights inside the car
+      openLit: 0,
+      rider: false, // is the player riding this trip?
+      shake: 0,
+    });
+  }
+  resetCar();
+  car.shafts = {};
+  car.sensor = false;
+  car.api = null;
+
+  const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const say = (text, ms) => car.api && car.api.toast(text, "info", ms || 2600, true);
+  const doorOf = (f) => car.shafts[f] && car.shafts[f].door;
+  const holdTime = () => (car.api && car.api.isFixed("elevdoors") ? 12 : 4);
+  // Is the player in the doorway (where the doors would catch them)?
+  const inDoorway = (E, f) => {
+    const s = car.shafts[f], P = E.player;
+    return Math.abs(P.x - s.x) < 0.75 && Math.abs(P.z - s.z) < 0.55;
+  };
+  // Is the player inside this floor's car?
+  const inCar = (E, f) => {
+    const s = car.shafts[f], P = E.player;
+    return Math.abs(P.x - s.x) < 0.8 && P.z < s.z - 0.05 && P.z > s.z - 1.62;
+  };
+  // Is the player close enough to this floor's doors to care what the elevator does?
+  const nearFloor = (E, f) => Math.hypot(E.player.x - car.shafts[f].x, E.player.z - car.shafts[f].z) < 10;
+  const lit = (v) => v > 0;
+
+  function openDoors(f, time) {
+    const d = doorOf(f);
     if (!d) return;
     d.set(true);
-    d.timer = time || (api.isFixed("elevdoors") ? 12 : 4);
+    car.hold[f] = time || holdTime();
   }
 
-  function ride(api, floor) {
-    const E = api.E, P = E.player;
-    const to = floor === 1 ? 3 : 1;
-    const dx = to === 3 ? DX : -DX;
-    const d = E.world.doors["elev" + floor];
-    if (d) d.set(false);
-    E.teleport(P.x + dx, P.z, P.yaw, () => {
-      openElevator(api, to);
-      if (AI.audio) AI.audio.chime();
-      api.toast(to === 3 ? "Ding. The elevator chimes: 3rd floor." : "Ding. The elevator chimes: ground floor.", "info", 3500);
-      if (to === 3) api.objDone("floor3");
-      if (api.phase === "p2" && api.visitor === "rosa") api.meet("braille");
+  // Used by the visitor encounters: keep the doors open (30 seconds, say) at the floor you called from.
+  function openElevator(api, floor, time) {
+    car.api = api;
+    if (car.mode !== "moving" && car.floor === floor) {
+      if (car.mode === "closing") car.mode = "idle";
+      openDoors(floor, time);
+    } else pressCall(api, floor);
+  }
+
+  function requestStop(f) {
+    car.queue = [f].concat(car.queue.filter((q) => q !== f));
+  }
+
+  // The doors open for someone who called the car. In Phase 2 the first time (with the old timer) is the encounter.
+  function openForCall(f) {
+    const api = car.api;
+    car.call[f] = 1;
+    if (api && api.phase === "p2" && !api.isFixed("elevdoors") && !api.resolved("elevdoors")) {
+      openDoors(f, 2.5);
+      if (api.meet("elevdoors")) return;
+    }
+    openDoors(f);
+  }
+
+  function pressCall(api, f) {
+    car.api = api;
+    lastCall = f;
+    if (car.call[f] === Infinity) return say("The elevator is already on its way.");
+    if (car.floor === f && car.mode !== "moving") {
+      // the car is waiting here
+      car.call[f] = 1;
+      if (car.mode === "closing") car.mode = "idle";
+      if (AI.audio) AI.audio.chime(FLOOR_NAME[f]); // the car is here: the tone tells you which one
+      say("The elevator is here. Doors opening.");
+      return openForCall(f);
+    }
+    car.call[f] = Infinity;
+    requestStop(f);
+    const where = car.mode === "moving" ? "on its way" : "on the " + FLOOR_NAME[Math.round(car.pos)];
+    say(`Elevator called. The car is ${where}.`, 3200);
+  }
+
+  // A button inside the car. shaftFloor is the floor of the shaft you're standing in.
+  function pressFloor(api, shaftFloor, f) {
+    car.api = api;
+    if (car.floor !== shaftFloor || car.mode === "moving") {
+      return say(car.mode === "moving" ? "The elevator is moving. Wait for the next stop." : "The car isn't at this floor.");
+    }
+    if (f === 2) {
+      car.lit[2] = 0.7;
+      return say("The 2nd floor is closed off. Press G or 3.", 3200);
+    }
+    if (f === car.floor) {
+      // the button for the floor you're on holds the doors open
+      car.lit[f] = 0.5;
+      car.mode = "idle";
+      openDoors(f);
+      return say("Doors opening.");
+    }
+    car.lit[f] = Infinity;
+    requestStop(f);
+    car.mode = "closing";
+    car.t = 0;
+    say(`Doors closing. Going to the ${FLOOR_NAME[f]}.`, 3200);
+  }
+
+  function pressOpen(api, shaftFloor) {
+    car.api = api;
+    if (car.floor !== shaftFloor || car.mode === "moving") return say("The doors won't open while the car is moving.");
+    car.openLit = 0.6;
+    if (car.mode === "closing") car.mode = "idle";
+    openDoors(shaftFloor);
+    say("Doors opening.");
+  }
+
+  function depart(E) {
+    const to = car.queue.shift();
+    if (to == null || to === car.floor) {
+      car.mode = "idle";
+      return;
+    }
+    car.from = car.floor;
+    car.dest = to;
+    car.dir = to > car.floor ? 1 : -1;
+    car.mode = "moving";
+    car.t = 0;
+    car.span = Math.abs(to - car.floor) * RIDE_PER_FLOOR + RIDE_EASE;
+    car.shown = FLOOR_MARK[car.floor];
+    // the player inside is carried to the same spot in the other shaft's car
+    car.rider = inCar(E, car.floor);
+    if (car.rider) {
+      const P = E.player, pitch = P.pitch;
+      E.place(P.x + (car.shafts[to].x - car.shafts[car.from].x), P.z, P.yaw);
+      P.pitch = pitch;
+    }
+    if (AI.audio) AI.audio.hum(car.span);
+  }
+
+  function arrive(E) {
+    const f = car.dest, api = car.api;
+    car.floor = f;
+    car.pos = f;
+    car.dir = 0;
+    car.mode = "idle";
+    car.t = 0;
+    car.shown = FLOOR_MARK[f];
+    car.lit[f] = 0;
+    car.queue = car.queue.filter((q) => q !== f);
+    const called = car.call[f] === Infinity;
+    const rider = car.rider;
+    car.rider = false;
+    if (AI.audio) AI.audio.chime(FLOOR_NAME[f]);
+    if (rider) {
+      if (called) car.call[f] = 1;
+      say(`${capital(FLOOR_NAME[f])}. Doors opening.`, 3200);
+      openDoors(f);
+      if (api) {
+        if (f === 3) api.objDone("floor3");
+        if (api.phase === "p2" && api.visitor === "rosa") api.meet("braille");
+      }
+    } else if (called) {
+      say("The elevator has arrived. Doors opening.", 3200);
+      openForCall(f);
+    } else openDoors(f);
+  }
+
+  // Runs every frame: door timers, button lights, and the trip itself.
+  function updateCar(dt, E) {
+    // doors stay open for a while, then close (the fix also holds them if someone is in the way)
+    for (const f of [1, 3]) {
+      const d = doorOf(f);
+      if (!d.isOpen) {
+        car.hold[f] = 0;
+        continue;
+      }
+      car.hold[f] -= dt;
+      if (car.hold[f] > 0) continue;
+      const blocked = inDoorway(E, f);
+      if (blocked && car.sensor) {
+        car.hold[f] = 1.5;
+        continue;
+      }
+      d.set(false);
+      if (blocked) E.say("doors", "The elevator doors close on you!");
+      else if (nearFloor(E, f)) say("Doors closing.");
+    }
+    // button lights that go out by themselves
+    for (const o of [car.call, car.lit]) for (const k in o) if (o[k] > 0 && o[k] !== Infinity) o[k] = Math.max(0, o[k] - dt);
+    if (car.openLit > 0) car.openLit = Math.max(0, car.openLit - dt);
+
+    if (car.mode === "idle") {
+      if (car.queue.length) {
+        const f = car.floor, d = doorOf(f);
+        if (d.isOpen) {
+          // an empty car doesn't wait around for its doors to time out
+          if (car.hold[f] > 1 && !inCar(E, f) && !inDoorway(E, f)) car.hold[f] = 1;
+        } else {
+          car.mode = "closing";
+          car.t = 0.45;
+        }
+      }
+    } else if (car.mode === "closing") {
+      const f = car.floor, d = doorOf(f);
+      car.t += dt;
+      if (car.t >= 0) {
+        if (d.isOpen) {
+          if (car.t >= 0.45) d.set(false);
+        } else if (car.sensor && inDoorway(E, f)) {
+          // the sensor sees someone: the doors open again and wait
+          d.set(true);
+          car.hold[f] = 1.5;
+          car.t = -1.5;
+          say("Doors reopening. Something is in the way.");
+        } else if (d.t <= 0.02) depart(E);
+      }
+    } else if (car.mode === "moving") {
+      car.t += dt;
+      const dist = Math.abs(car.dest - car.from), a = RIDE_EASE, T = car.span;
+      const v = dist / (T - a); // floors per second while cruising
+      const t = Math.min(car.t, T);
+      let run;
+      if (t < a) run = (0.5 * v * t * t) / a;
+      else if (t < T - a) run = 0.5 * v * a + v * (t - a);
+      else run = dist - (0.5 * v * (T - t) * (T - t)) / a;
+      car.pos = car.from + car.dir * run;
+      // the display shows the next floor a little before the car reaches it
+      const shown = FLOOR_MARK[Math.round(car.pos - 0.3 * car.dir)];
+      if (shown !== car.shown) {
+        car.shown = shown;
+        if (shown !== FLOOR_MARK[car.dest]) {
+          const name = FLOOR_NAME[Math.round(car.pos - 0.3 * car.dir)];
+          if (AI.audio) AI.audio.elevatorPass(name);
+          if (car.rider || nearFloor(E, car.dest)) say(capital(name) + ".", 2200);
+        }
+      }
+      // a little shake and rumble for the rider
+      const P = E.player;
+      if (car.rider) {
+        const s = Math.sin(car.t * 43) * 0.0022 + Math.sin(car.t * 17.3) * 0.0016;
+        P.eyeY += s - car.shake;
+        car.shake = s;
+      }
+      if (car.t >= T) {
+        if (car.shake) P.eyeY -= car.shake;
+        car.shake = 0;
+        arrive(E);
+      }
+    } else car.mode = "idle";
+    syncElevator();
+  }
+
+  // Redraw the displays and button panels when something on them changed.
+  function syncElevator() {
+    const label = car.mode === "moving" ? car.shown : FLOOR_MARK[Math.round(car.pos)];
+    const arrow = car.mode === "moving" ? car.dir : 0;
+    const dispSig = label + arrow;
+    for (const f of [1, 3]) {
+      const s = car.shafts[f];
+      if (s.dispSig !== dispSig) {
+        s.dispSig = dispSig;
+        s.hallDisplay.redraw({ label, arrow });
+        s.carDisplay.redraw({ label, arrow });
+      }
+      const call = lit(car.call[f]);
+      if (s.hallSig !== call) {
+        s.hallSig = call;
+        s.hallPanel.redraw({ lit: call, up: f === 1 });
+      }
+      const sig = [1, 2, 3].map((k) => (lit(car.lit[k]) ? 1 : 0)).join("") + (lit(car.openLit) ? 1 : 0);
+      if (s.carSig !== sig) {
+        s.carSig = sig;
+        s.carPanel.redraw({ lit: car.lit, open: car.openLit });
+      }
+    }
+  }
+
+  // ---- how the panels and displays look (drawn on small canvases so they can light up)
+  const CTR = (g, text, x, y, font, color) => {
+    g.font = font;
+    g.fillStyle = color;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(text, x, y);
+  };
+  const BRAILLE_DOTS = { "#": [3, 4, 5, 6], "3": [1, 4], "2": [1, 2], G: [1, 2, 4, 5], U: [1, 3, 6], P: [1, 2, 3, 4], D: [1, 4, 5], N: [1, 3, 4, 5] };
+
+  // A Braille cell: the raised dots of a letter or number.
+  function drawBraille(g, x, y, ch) {
+    for (const k of BRAILLE_DOTS[ch] || []) {
+      const cx = x + (k > 3 ? 9 : 0), cy = y + ((k - 1) % 3) * 9;
+      g.fillStyle = "#0c0d0f";
+      g.beginPath();
+      g.arc(cx + 1.2, cy + 1.2, 3.3, 0, 7);
+      g.fill();
+      g.fillStyle = "#e3e7ea";
+      g.beginPath();
+      g.arc(cx, cy, 3.3, 0, 7);
+      g.fill();
+    }
+  }
+
+  function drawPlate(g, w, h) {
+    const grad = g.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, "#3a3e44");
+    grad.addColorStop(1, "#24272b");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#767d84";
+    g.lineWidth = 4;
+    g.strokeRect(2, 2, w - 4, h - 4);
+  }
+
+  // A round button with a steel ring. When lit the face glows amber.
+  function drawButton(g, cx, cy, r, on, glyph) {
+    if (on) {
+      const halo = g.createRadialGradient(cx, cy, r * 0.7, cx, cy, r * 1.75);
+      halo.addColorStop(0, "rgba(255,170,60,0.6)");
+      halo.addColorStop(1, "rgba(255,170,60,0)");
+      g.fillStyle = halo;
+      g.beginPath();
+      g.arc(cx, cy, r * 1.75, 0, 7);
+      g.fill();
+    }
+    g.fillStyle = "#c3c9ce";
+    g.beginPath();
+    g.arc(cx, cy, r, 0, 7);
+    g.fill();
+    g.fillStyle = "#6f777e";
+    g.beginPath();
+    g.arc(cx, cy, r * 0.88, 0, 7);
+    g.fill();
+    g.fillStyle = on ? "#ffb54a" : "#15181b";
+    g.beginPath();
+    g.arc(cx, cy, r * 0.78, 0, 7);
+    g.fill();
+    glyph(on ? "#3b2300" : "#eef1f3");
+  }
+
+  function drawCarPanel(g, w, h, st) {
+    drawPlate(g, w, h);
+    g.fillStyle = "#111315";
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 7; c++) { g.beginPath(); g.arc(w * 0.3 + c * 12, 17 + r * 11, 2.6, 0, 7); g.fill(); } // speaker
+    const rows = [["3", 72], ["2", 152], ["G", 232]];
+    for (const [ch, y] of rows) {
+      const k = ch === "G" ? 1 : +ch;
+      drawButton(g, 134, y, 28, lit(st.lit[k]), (c) => CTR(g, ch, 134, y + 2, "bold 34px Arial, Helvetica, sans-serif", c));
+      // raised numeral to the left of the button, with its Braille
+      CTR(g, ch, 41 + 1.5, y + 1.5, "bold 46px Arial, Helvetica, sans-serif", "#0c0d0f");
+      CTR(g, ch, 41, y, "bold 46px Arial, Helvetica, sans-serif", "#dde1e4");
+      if (ch !== "G") drawBraille(g, 64, y - 9, "#");
+      drawBraille(g, ch === "G" ? 78 : 82, y - 9, ch);
+    }
+    // door open
+    drawButton(g, 134, 304, 28, lit(st.open), (c) => {
+      g.fillStyle = c;
+      g.fillRect(132, 292, 4, 24);
+      g.beginPath();
+      g.moveTo(128, 296); g.lineTo(114, 304); g.lineTo(128, 312);
+      g.moveTo(140, 296); g.lineTo(154, 304); g.lineTo(140, 312);
+      g.fill();
     });
+    CTR(g, "OPEN", 52, 304, "bold 22px Arial, Helvetica, sans-serif", "#dde1e4");
+  }
+
+  function drawHallPanel(g, w, h, st) {
+    drawPlate(g, w, h);
+    drawButton(g, 112, 100, 28, st.lit, (c) => {
+      g.fillStyle = c;
+      g.beginPath();
+      if (st.up) { g.moveTo(112, 87); g.lineTo(126, 111); g.lineTo(98, 111); }
+      else { g.moveTo(112, 113); g.lineTo(126, 89); g.lineTo(98, 89); }
+      g.fill();
+    });
+    // raised letters to the left of the button, and their Braille
+    const txt = st.up ? "UP" : "DN";
+    CTR(g, txt, 40 + 1.5, 92 + 1.5, "bold 30px Arial, Helvetica, sans-serif", "#0c0d0f");
+    CTR(g, txt, 40, 92, "bold 30px Arial, Helvetica, sans-serif", "#dde1e4");
+    drawBraille(g, 22, 120, txt.charAt(0));
+    drawBraille(g, 44, 120, txt.charAt(1));
+  }
+
+  // The floor display: an amber letter, with an arrow when the car moves.
+  function drawDisplay(g, w, h, st) {
+    g.fillStyle = "#07080a";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#555b61";
+    g.lineWidth = 6;
+    g.strokeRect(3, 3, w - 6, h - 6);
+    g.shadowColor = "#ff8c1a";
+    g.shadowBlur = 16;
+    CTR(g, st.label, st.arrow ? w * 0.62 : w * 0.5, h * 0.54, `bold ${Math.round(h * 0.7)}px Arial, Helvetica, sans-serif`, "#ffa63a");
+    if (st.arrow) {
+      const cx = w * 0.26, cy = h * 0.5, s = h * 0.3;
+      g.fillStyle = "#ffa63a";
+      g.beginPath();
+      if (st.arrow > 0) { g.moveTo(cx, cy - s); g.lineTo(cx + s * 0.95, cy + s * 0.7); g.lineTo(cx - s * 0.95, cy + s * 0.7); }
+      else { g.moveTo(cx, cy + s); g.lineTo(cx + s * 0.95, cy - s * 0.7); g.lineTo(cx - s * 0.95, cy - s * 0.7); }
+      g.fill();
+    }
+    g.shadowBlur = 0;
+  }
+
+  // A polished mirror: a silver gradient with a soft glare across it.
+  function drawMirror(g, w, h) {
+    const base = g.createLinearGradient(0, 0, w * 0.4, h);
+    base.addColorStop(0, "#9fabb2");
+    base.addColorStop(0.5, "#77848c");
+    base.addColorStop(1, "#5d6a72");
+    g.fillStyle = base;
+    g.fillRect(0, 0, w, h);
+    const glare = g.createLinearGradient(0, h, w, 0);
+    glare.addColorStop(0.3, "rgba(255,255,255,0)");
+    glare.addColorStop(0.45, "rgba(255,255,255,0.28)");
+    glare.addColorStop(0.6, "rgba(255,255,255,0)");
+    g.fillStyle = glare;
+    g.fillRect(0, 0, w, h);
+  }
+
+  // A flat panel that can change what it shows (not merged with the static scenery).
+  function livePanel(W, wM, hM, ppm, x, y, z, rotY, draw) {
+    const w = Math.round(wM * ppm), h = Math.round(hM * ppm);
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wM, hM), new THREE.MeshBasicMaterial({ map: tex }));
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = rotY;
+    W.root.add(mesh);
+    return {
+      redraw(st) {
+        draw(g, w, h, st);
+        tex.needsUpdate = true;
+      },
+    };
+  }
+
+  // Called once per world, before the two shafts are built.
+  function elevatorBegin(W, fixes, ctx) {
+    if (!ctx || !ctx.keepDoors) resetCar(); // a rebuild for a fix keeps the car where it is
+    car.shafts = {};
+    car.sensor = fixes.elevdoors === "timer";
+    if (ctx && ctx.app) car.api = ctx.app;
+    W.tickers.push((dt, E) => updateCar(dt, E));
   }
 
   function elevatorShaft(W, x, z, floor, fixes) {
     const door = W.slider({ x, z, axis: "x", width: 36 * IN, name: "elev" + floor, side: 1 });
-    door.timer = 0;
+    // the car: 1.7 m wide and 1.6 m deep, with steel walls and a dark floor
     W.room(x - 0.85, z - 1.6, x + 0.85, z, { h: 2.6, wall: "steel", ceil: "#d6d6d2", skip: ["s"], t: 0.12 });
-    W.floor(x - 0.85, z - 1.6, x + 0.85, z - 0.1, 0.003, "steel");
+    W.floor(x - 0.85, z - 1.6, x + 0.85, z - 0.1, 0.003, "lobbyTile");
+    W.box(x - 0.5, 0, z - 0.12, x + 0.5, 0.012, z + 0.12, "steel", { solid: false }); // sill
+    // steel on the inside of the front wall, around and above the door opening
+    W.box(x - 0.79, 0, z - 0.125, x - 0.56, 2.6, z - 0.1, "steel", { solid: false });
+    W.box(x + 0.56, 0, z - 0.125, x + 0.79, 2.6, z - 0.1, "steel", { solid: false });
+    W.box(x - 0.56, 2.25, z - 0.125, x + 0.56, 2.6, z - 0.1, "steel", { solid: false });
     W.fixture(x, 2.58, z - 0.85, { type: "panel", intensity: 3 });
-    // control panel inside the car
-    W.box(x + 0.7, 0.85, z - 1.2, x + 0.76, 1.45, z - 0.9, "#24272b", { solid: false });
-    for (let i = 0; i < 3; i++) W.box(x + 0.68, 0.95 + i * 0.16, z - 1.1, x + 0.7, 1.05 + i * 0.16, z - 1.0, AI.mat("#fff4c2", { emissive: "#fff4c2", emissiveIntensity: 0.6 }), { solid: false });
-    W.pick([x + 0.55, 0.8, z - 1.3, x + 0.78, 1.5, z - 0.8], { type: "button", prompt: "Click to ride to the " + (floor === 1 ? "3rd floor" : "ground floor"), act: (api) => ride(api, floor) });
-    // call button panel outside
-    W.box(x + 0.75, 0.95, z + 0.1, x + 0.95, 1.3, z + 0.12, "#2b2e33", { solid: false });
-    W.box(x + 0.82, 1.05, z + 0.12, x + 0.88, 1.11, z + 0.13, AI.mat("#ffffff", { emissive: "#ffffff", emissiveIntensity: 0.4 }), { solid: false });
-    W.box(x + 0.82, 1.15, z + 0.12, x + 0.88, 1.21, z + 0.13, AI.mat("#ffffff", { emissive: "#ffffff", emissiveIntensity: 0.4 }), { solid: false });
-    W.pick([x + 0.65, 0.85, z + 0.05, x + 1.05, 1.4, z + 0.4], {
+    W.box(x - 0.36, 2.585, z - 1.21, x + 0.36, 2.6, z - 0.49, "#8f949a", { solid: false, shadow: false }); // frame around the light
+    // a mirror on the back wall, so you can see behind you when you roll out backwards
+    livePanel(W, 1.04, 1.1, 100, x, 1.53, z - 1.531, 0, drawMirror).redraw();
+    W.box(x - 0.56, 0.94, z - 1.545, x + 0.56, 0.98, z - 1.52, "metal", { solid: false });
+    W.box(x - 0.56, 2.08, z - 1.545, x + 0.56, 2.12, z - 1.52, "metal", { solid: false });
+    W.box(x - 0.56, 0.98, z - 1.545, x - 0.52, 2.08, z - 1.52, "metal", { solid: false });
+    W.box(x + 0.52, 0.98, z - 1.545, x + 0.56, 2.08, z - 1.52, "metal", { solid: false });
+    // handrails at 34 inches along the back wall, the left wall and part of the right wall
+    W.box(x - 0.72, 0.86, z - 1.5, x + 0.72, 0.9, z - 1.46, "metal", { solid: false });
+    W.box(x - 0.76, 0.86, z - 1.42, x - 0.72, 0.9, z - 0.35, "metal", { solid: false });
+    W.box(x + 0.72, 0.86, z - 1.42, x + 0.76, 0.9, z - 0.85, "metal", { solid: false });
+    for (const bx of [-0.6, 0, 0.6]) W.box(x + bx - 0.015, 0.87, z - 1.54, x + bx + 0.015, 0.89, z - 1.48, "metal", { solid: false, shadow: false });
+    for (const bz of [-1.3, -0.85, -0.45]) W.box(x - 0.79, 0.87, z + bz - 0.015, x - 0.74, 0.89, z + bz + 0.015, "metal", { solid: false, shadow: false });
+    for (const bz of [-1.3, -0.95]) W.box(x + 0.74, 0.87, z + bz - 0.015, x + 0.79, 0.89, z + bz + 0.015, "metal", { solid: false, shadow: false });
+
+    // control panel on the right wall: buttons between 36 and 48 inches high, raised numbers and Braille on the left
+    const zc = z - 0.62;
+    W.box(x + 0.765, 0.8, zc - 0.15, x + 0.79, 1.29, zc + 0.15, "metal", { solid: false });
+    const carPanel = livePanel(W, 0.26, 0.45, 800, x + 0.7635, 1.045, zc, -PI / 2, drawCarPanel);
+    const pk = (b, d) => {
+      W.pick(b, d);
+      return W.picks[W.picks.length - 1];
+    };
+    const bz = zc + 0.039;
+    for (const [f, y] of [[3, 1.18], [2, 1.08], [1, 0.98]])
+      pk([x + 0.55, y - 0.045, bz - 0.065, x + 0.8, y + 0.045, bz + 0.065], { type: "button", prompt: `Click the ${FLOOR_MARK[f]} button: ${FLOOR_NAME[f]}`, act: (api) => pressFloor(api, floor, f) });
+    pk([x + 0.55, 0.845, bz - 0.065, x + 0.8, 0.935, bz + 0.065], { type: "button", prompt: "Click the open-door button", act: (api) => pressOpen(api, floor) });
+    const carDisplay = livePanel(W, 0.34, 0.15, 750, x, 2.42, z - 0.1285, PI, drawDisplay);
+
+    // call button and floor display outside
+    W.box(x + 0.74, 0.93, z + 0.1, x + 0.96, 1.27, z + 0.116, "metal", { solid: false });
+    const hallPanel = livePanel(W, 0.2, 0.3, 800, x + 0.85, 1.1, z + 0.1175, 0, drawHallPanel);
+    pk([x + 0.8, 1.065, z + 0.08, x + 0.94, 1.185, z + 0.5], {
       type: "button", prompt: "Click to call the elevator",
-      act: (api) => {
-        lastCall = floor;
-        if (api.phase === "p2" && !api.isFixed("elevdoors") && !api.resolved("elevdoors")) {
-          openElevator(api, floor, 2.5);
-          if (api.meet("elevdoors")) return;
-        }
-        openElevator(api, floor);
-      },
+      act: (api) => pressCall(api, floor),
     });
-    W.sign(x, 2.45, z + 0.11, 0.3, 0.14, 0, { bg: "#111", fg: "#ff9c38", lines: [{ text: floor === 1 ? "G" : "3", size: 0.8, bold: true }] });
-    // doors close on a timer; the fixed timer also reopens if someone is in the way
-    W.tickers.push((dt, E) => {
-      if (!door.isOpen) return;
-      door.timer -= dt;
-      if (door.timer > 0) return;
-      const P = E.player;
-      const inDoor = Math.abs(P.x - x) < 0.75 && Math.abs(P.z - z) < 0.55;
-      if (inDoor && fixes.elevdoors === "timer") door.timer = 1.5;
-      else {
-        door.set(false);
-        if (inDoor) E.say("doors", "The elevator doors close on you!");
-      }
-    });
+    const hallDisplay = livePanel(W, 0.34, 0.15, 750, x, 2.44, z + 0.105, 0, drawDisplay);
+    car.shafts[floor] = { floor, x, z, door, hallPanel, carPanel, hallDisplay, carDisplay, dispSig: null, hallSig: null, carSig: null };
+    if (car.shafts[1] && car.shafts[3]) syncElevator();
     W.area(x - 0.85, z - 1.6, x + 0.85, z, { hemi: 0.4, exposure: 1.15, sun: 0, lux: 350 });
   }
 
@@ -146,7 +602,7 @@
       rosa: { x: -40, z: 12.5, yaw: -PI / 2 },
     },
 
-    build(W, fixes) {
+    build(W, fixes, ctx) {
       W.defaultArea = { hemi: 1.0, exposure: 1.0, sun: 1, lux: 12000 };
       // ground and street
       W.floor(-90, -70, 90, 70, -0.2, "grass", { thick: 0.5 });
@@ -366,6 +822,7 @@
       W.box(1.8, 2.8, -24, 4.4, 2.95, -18, "#efece6", { solid: false });
       W.fixture(3.1, 2.8, -21, { type: "panel", intensity: 6 });
       W.area(2, -24, 4.2, -18, { hemi: 0.35, exposure: 1.15, sun: 0, lux: 380 });
+      elevatorBegin(W, fixes, ctx);
       elevatorShaft(W, ELEV_X, -24, 1, fixes);
 
       // rear corridor to the emergency exit
