@@ -81,8 +81,8 @@
       W.floor(-120, 35, 120, 90, 0, "grass", { thick: 0.5 });
       W.floor(-120, 20, 120, 32, -0.15, "asphalt");
       for (const [a, b] of [[-120, -1.45], [1.45, 120]]) {
-        W.box(a, -0.15, 19.95, b, 0.012, 20.05, "curb", { solid: false });
-        W.box(a, -0.15, 31.95, b, 0.012, 32.05, "curb", { solid: false });
+        W.box(a, -0.15, 19.95, b, 0.016, 20.05, "curb", { solid: false });
+        W.box(a, -0.15, 31.95, b, 0.016, 32.05, "curb", { solid: false });
       }
       for (let x = -118; x < 120; x += 6) W.paint(x, 25.95, x + 3, 26.05, -0.146, "#f2f2ee");
       for (let x = -1.6; x < 1.7; x += 0.8) W.paint(x, 20.2, x + 0.45, 31.8, -0.146, "#f2f2ee");
@@ -106,12 +106,12 @@
       W.ramp(-1.2, 17.6, 1.2, 19.4, "z", 0.01, -0.14, "sidewalkNew");
       W.floor(-1.2, 19.4, 1.2, 20.0, -0.145, "tactile");
       // painted curb edges beside the ramp
-      W.box(-1.45, -0.15, 17.6, -1.2, 0.012, 20.0, "#d9d6cf", { solid: false });
-      W.box(1.2, -0.15, 17.6, 1.45, 0.012, 20.0, "#d9d6cf", { solid: false });
+      W.box(-1.45, -0.15, 17.6, -1.2, 0.016, 20.0, "#d9d6cf", { solid: false });
+      W.box(1.2, -0.15, 17.6, 1.45, 0.016, 20.0, "#d9d6cf", { solid: false });
       // the far side of the street gets one too
       W.floor(-1.2, 32, 1.2, 32.6, -0.145, "tactile");
-      W.box(-1.45, -0.15, 32, -1.2, 0.012, 34.4, "#d9d6cf", { solid: false });
-      W.box(1.2, -0.15, 32, 1.45, 0.012, 34.4, "#d9d6cf", { solid: false });
+      W.box(-1.45, -0.15, 32, -1.2, 0.016, 34.4, "#d9d6cf", { solid: false });
+      W.box(1.2, -0.15, 32, 1.45, 0.016, 34.4, "#d9d6cf", { solid: false });
 
       // bus stop and drop-off
       W.cyl(-8.6, 0.01, 19.4, 0.04, 2.6, "#2d3033", { seg: 8 });
@@ -306,7 +306,7 @@
       W.box(8, T, -42, 14, D, -34, "wood");
       W.box(13.85, D, -42, 14.0, D + 1.05, -34, "glass");
       W.stairs(6.8, -38.5, 8.0, -35, "x", 1, T + 0.01, D, 4, "concrete", { edge: fixes.zoostairs === "strips" ? AI.mat("#ffd21f", { rough: 0.6 }) : null });
-      if (fixes.zoostairs === "strips") W.paint(6.45, -38.5, 6.8, -35, T + 0.012, "#ffd21f");
+      if (fixes.zoostairs === "strips") W.paint(6.45, -38.5, 6.8, -35, T + 0.016, "#ffd21f");
       W.railing([[6.5, -35.05], [6.8, -35.05], [8.0, -35.05], [8.3, -35.05]], [T + 0.01, T + 0.01, D, D], { h: 0.86 });
       W.railing([[6.5, -38.45], [6.8, -38.45], [8.0, -38.45], [8.3, -38.45]], [T + 0.01, T + 0.01, D, D], { h: 0.86 });
       W.ramp(0.9, -42, 8.0, -40.4, "x", T + 0.01, D, "concrete");
@@ -328,13 +328,13 @@
       W.box(-15.6, T + 3.2, -70, -10.4, T + 3.32, -26.2, "gravel", { solid: false });
       for (const x of [-13.75, -12.25]) W.box(x - 0.04, T + 3.38, -70, x + 0.04, T + 3.5, -26.2, "steel", { solid: false });
       for (let z = -69.7; z < -26.4; z += 0.6) W.box(-14.4, T + 3.32, z, -11.6, T + 3.38, z + 0.22, "woodDark", { solid: false, shadow: false });
-      W.floor(-16, -37, -10, -33, T + 0.012, lit ? "concrete" : "#4a4844");
+      W.floor(-16, -37, -10, -33, T + 0.016, lit ? "concrete" : "#4a4844");
       // inside faces of the underpass: they look dark from outside unless it's lit
       const liner = lit ? "#a9a49a" : "#33312e";
       W.box(-16, T, -37, -10, T + 2.6, -36.97, liner, { solid: false });
       W.box(-16, T, -33.03, -10, T + 2.6, -33, liner, { solid: false });
       W.box(-16, T + 2.57, -37, -10, T + 2.6, -33, liner, { solid: false, shadow: false });
-      W.floor(-10, -36.5, -6, -33.5, T + 0.012, "concrete");
+      W.floor(-10, -36.5, -6, -33.5, T + 0.016, "concrete");
       W.fixture(-13, T + 2.6, -35, { type: "strip", on: lit, glowI: lit ? 1.4 : 0.05, intensity: lit ? 7 : 0, light: lit, drop: 0.4 });
       W.sign(-9.95, T + 2.95, -35, 2.4, 0.4, PI / 2, { bg: "#2d2a26", fg: "#e9e1cf", lines: [{ text: "ZOO RAILROAD", size: 0.55, bold: true }] }, { backing: false });
       W.area(-16.2, -37, -9.8, -33, lit ? { hemi: 0.55, exposure: 1.1, sun: 1, lux: 320, amb: "tunnel" } : { hemi: 0.1, exposure: 1.2, sun: 1, lux: 35, amb: "tunnel" });
@@ -342,13 +342,13 @@
       W.hedgeX(-60, -27.4, -16, -26.6, 1.2, T);
 
       // ---- west side: the gravel path and the restroom building
-      W.floor(-17.5, -36.5, -16, -33.5, T + 0.012, "concrete");
-      if (fixes.zoogravel === "pave") W.floor(-24.4, -36.5, -17.5, -33.5, T + 0.012, "sidewalkNew");
-      else if (fixes.zoogravel === "stabilize") W.floor(-24.4, -36.5, -17.5, -33.5, T + 0.012, AI.mat("gravel", { tint: "#d9c7a0", rough: 0.8 }));
-      else W.floor(-24.4, -36.5, -17.5, -33.5, T + 0.012, "gravel", { kind: "gravel" });
+      W.floor(-17.5, -36.5, -16, -33.5, T + 0.016, "concrete");
+      if (fixes.zoogravel === "pave") W.floor(-24.4, -36.5, -17.5, -33.5, T + 0.016, "sidewalkNew");
+      else if (fixes.zoogravel === "stabilize") W.floor(-24.4, -36.5, -17.5, -33.5, T + 0.016, AI.mat("gravel", { tint: "#d9c7a0", rough: 0.8 }));
+      else W.floor(-24.4, -36.5, -17.5, -33.5, T + 0.016, "gravel", { kind: "gravel" });
       W.box(-24.4, T, -36.62, -17.5, T + 0.06, -36.5, "#6d5a45", { solid: false });
       W.box(-24.4, T, -33.5, -17.5, T + 0.06, -33.38, "#6d5a45", { solid: false });
-      W.floor(-26, -37, -24.4, -33, T + 0.012, "concrete");
+      W.floor(-26, -37, -24.4, -33, T + 0.016, "concrete");
       for (const [x, z] of [[-20, -30], [-22, -41], [-40, -30], [-42, -44], [-30, -46], [-19, -48], [-48, -36]]) W.treeX(x, z, 1.25, T);
       W.lampX(-21, -32.6, T, { h: 4 });
 
@@ -357,7 +357,7 @@
         y: T, h: 3.0, wall: "tileWhite", outer: "brickTan", floor: "tileFloor", ceil: "#ebe8e1",
         holes: { e: [W.hole(-31.5, 34 * IN, 2.13, T), W.hole(-35, 34 * IN, 2.13, T), W.hole(-38.5, 34 * IN, 2.13, T)] },
       });
-      W.box(-36.4, T + 3.0, -40.4, -25.6, T + 3.3, -29.6, "#55595c", { solid: false });
+      W.box(-36.4, T + 3.16, -40.4, -25.6, T + 3.3, -29.6, "#55595c", { solid: false });
       W.wall("x", -33.2, -36, -26.1, T, T + 3.0, 0.12, "tileWhite");
       W.wall("x", -36.8, -36, -26.1, T, T + 3.0, 0.12, "tileWhite");
       W.wall("z", -30.2, -36.74, -33.26, T, T + 3.0, 0.12, "tileWhite");

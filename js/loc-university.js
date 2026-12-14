@@ -489,7 +489,7 @@
     const door = W.slider({ x, z, axis: "x", width: 36 * IN, name: "elev" + floor, side: 1 });
     // the car: 1.7 m wide and 1.6 m deep, with steel walls and a dark floor
     W.room(x - 0.85, z - 1.6, x + 0.85, z, { h: 2.6, wall: "steel", ceil: "#d6d6d2", skip: ["s"], t: 0.12 });
-    W.floor(x - 0.85, z - 1.6, x + 0.85, z - 0.1, 0.003, "lobbyTile");
+    W.floor(x - 0.85, z - 1.6, x + 0.85, z - 0.1, 0.008, "lobbyTile");
     W.box(x - 0.5, 0, z - 0.12, x + 0.5, 0.012, z + 0.12, "steel", { solid: false }); // sill
     // steel on the inside of the front wall, around and above the door opening
     W.box(x - 0.79, 0, z - 0.125, x - 0.56, 2.6, z - 0.1, "steel", { solid: false });
@@ -614,7 +614,7 @@
       for (let x = 6; x < 10; x += 0.8) W.paint(x, 14.2, x + 0.45, 23.8, -0.144, "#f2f2ee");
       // far side of the street
       W.floor(-90, 24, 90, 27, 0, "sidewalk");
-      W.box(-90, -0.15, 23.9, 90, 0, 24.05, "curb");
+      W.box(-90, -0.15, 23.9, 90, 0, 24.0, "curb");
       const across = [[-60, -38, "brick"], [-36, -14, "brickTan"], [-12, 4, "brick"], [12, 34, "brickTan"], [36, 60, "brick"]];
       for (const [a, b, m] of across) {
         const h = 7 + ((a * 7) % 5 + 5) % 5;
@@ -626,7 +626,7 @@
 
       // ---- public sidewalk with a driveway and two curb ramps
       const SW0 = 11, SW1 = 14;
-      W.box(-90, -0.15, SW1 - 0.05, 90, 0, SW1 + 0.05, "curb", { solid: false });
+      W.box(-90, -0.15, SW1, 90, 0, SW1 + 0.1, "curb", { solid: false });
       const sidewalkMat = "sidewalk";
       W.floor(-90, SW0, -28.8, SW1, 0, sidewalkMat);
       W.floor(-28.8, SW0, -27, 11.9, 0, sidewalkMat);
@@ -668,7 +668,7 @@
       // street trees and lights along the sidewalk
       for (let x = -56; x < 60; x += 12) {
         if (x > -30 && x < -18) continue;
-        W.box(x - 0.6, -0.02, 13.0, x + 0.6, 0.001, 13.9, "mulch", { solid: false });
+        W.box(x - 0.6, -0.02, 13.0, x + 0.6, 0.012, 13.9, "mulch", { solid: false });
         W.tree(x, 13.45, 0.85);
         W.solid(x - 0.2, 0, 13.25, x + 0.2, 3, 13.65);
       }
@@ -925,7 +925,7 @@
       W.fixture(U + 2.3, 2.7, -6, { type: "can", intensity: 5 });
       W.area(U, -8, U + 4.6, -4, { hemi: 0.45, exposure: 1.15, sun: 0, lux: 380 });
       // bathroom
-      W.floor(U + 4.65, -7.95, U + 7.95, -4.05, 0.003, "tileWhite");
+      W.floor(U + 4.65, -7.95, U + 7.95, -4.05, 0.008, "tileWhite");
       W.box(U + 7.85, 0, -7.95, U + 7.95, 1.2, -4.05, "tileWhite", { solid: false });
       // toilet against the west wall
       W.cyl(U + 5.15, 0, -7.0, 0.2, 0.4, "#f6f6f4", { seg: 16 });

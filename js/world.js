@@ -258,7 +258,8 @@
       const y = o.y || 0, h = o.h || 3, t = o.t || 0.2;
       const holes = o.holes || {};
       const inner = o.wall, outer = o.outer || o.wall;
-      if (o.floor) this.floor(x0, z0, x1, z1, y, o.floor);
+      // a hair above whatever slab is under the room, so the two surfaces never fight over the same pixels
+      if (o.floor) this.floor(x0, z0, x1, z1, y + 0.006, o.floor);
       if (o.ceil) this.box(x0, y + h, z0, x1, y + h + 0.15, z1, o.ceil, { solid: false, shadow: true });
       if (!o.skip || !o.skip.includes("n")) this.wall("x", z0, x0 - t / 2, x1 + t / 2, y, y + h, t, [outer, inner], holes.n);
       if (!o.skip || !o.skip.includes("s")) this.wall("x", z1, x0 - t / 2, x1 + t / 2, y, y + h, t, [inner, outer], holes.s);

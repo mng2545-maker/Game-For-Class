@@ -50,7 +50,7 @@
       this.scene = new THREE.Scene();
       this.makeEnvMap();
       const ST = AI.settings || {};
-      this.camera = new THREE.PerspectiveCamera(ST.fov || 70, 1, 0.05, 500);
+      this.camera = new THREE.PerspectiveCamera(ST.fov || 70, 1, 0.08, 500);
       this.rig = new THREE.Group();
       this.head = new THREE.Group();
       this.rig.add(this.head);

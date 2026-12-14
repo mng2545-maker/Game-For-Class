@@ -103,10 +103,10 @@
       {
         id: "maya",
         title: "A day in Maya's life",
-        alt: "Maya, a young woman in a manual wheelchair, rolls along a sunny sidewalk toward a three-story building. A friend waves from a window on the third floor.",
+        alt: "Maya, a young woman in a manual wheelchair, heads toward a three-story building. A friend waves from a window on the third floor.",
         beats: [
           "Meet Maya. She's 24 and uses a manual wheelchair.",
-          "Today she's visiting a friend on the third floor. Will the building let her in?",
+          "Today she's visiting a friend on the third floor. Will the building be accessible for her?",
         ],
       },
       {

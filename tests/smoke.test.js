@@ -122,6 +122,37 @@ const { launch, openGame, suite } = require("./lib");
   await page.waitForTimeout(500);
   T.check("practice room starts", await page.evaluate(() => AI.debug.S.phase === "practice"));
 
+  // Two surfaces at the same height that overlap flicker (they fight for the same pixels). Floors, ceilings and
+  // roofs of different materials must be at least 4 mm apart wherever they overlap by a square meter or more.
+  const fights = await page.evaluate(() => {
+    const proto = AI.engine.world.constructor.prototype;
+    const orig = proto.box;
+    let rec = null;
+    proto.box = function (x0, y0, z0, x1, y1, z1, mat) {
+      if (rec) rec.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), mat: typeof mat === "string" ? mat : (mat && (mat.name || mat.uuid)) || "?" });
+      return orig.apply(this, arguments);
+    };
+    const out = {};
+    try {
+      for (const loc of ["university", "zoo", "museum"]) {
+        rec = [];
+        AI.debug.startP1(loc);
+        const L = rec; rec = null;
+        const hits = [];
+        for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+          const a = L[i], c = L[j];
+          if (a.mat === c.mat) continue;
+          const area = Math.max(0, Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0)) * Math.max(0, Math.min(a.z1, c.z1) - Math.max(a.z0, c.z0));
+          if (area < 1) continue;
+          for (const k of ["y0", "y1"]) if (Math.abs(a[k] - c[k]) < 0.004) hits.push(`${a.mat} and ${c.mat} (${k === "y1" ? "tops" : "undersides"} at ${a[k].toFixed(3)}, ${area.toFixed(1)} m2)`);
+        }
+        out[loc] = hits.slice(0, 5);
+      }
+    } finally { proto.box = orig; }
+    return out;
+  });
+  for (const loc of ["university", "zoo", "museum"]) T.check(`${loc}: no two floors, ceilings or roofs share a height (they would flicker)`, fights[loc].length === 0, fights[loc]);
+
   // Leak check: load every place 3 times; GPU geometry/texture counts must not grow.
   const counts = await page.evaluate(async () => {
     const out = [];

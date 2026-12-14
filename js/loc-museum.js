@@ -69,8 +69,8 @@
       W.floor(-120, 35, 120, 90, 0, "grass", { thick: 0.5 });
       W.floor(-120, 22, 120, 32, -0.15, "asphalt");
       for (const [a, b] of [[-120, -1.45], [1.45, 120]]) {
-        W.box(a, -0.15, 21.95, b, 0.012, 22.05, "curb", { solid: false });
-        W.box(a, -0.15, 31.95, b, 0.012, 32.05, "curb", { solid: false });
+        W.box(a, -0.15, 21.95, b, 0.016, 22.05, "curb", { solid: false });
+        W.box(a, -0.15, 31.95, b, 0.016, 32.05, "curb", { solid: false });
       }
       for (let x = -118; x < 120; x += 6) W.paint(x, 26.95, x + 3, 27.05, -0.146, "#e3b322");
       for (let x = -1.6; x < 1.7; x += 0.8) W.paint(x, 22.2, x + 0.45, 31.8, -0.146, "#f2f2ee");
@@ -81,16 +81,16 @@
       W.floor(-1.2, 18, 1.2, 19.6, 0.01, "sidewalk");
       W.ramp(-1.2, 19.6, 1.2, 21.4, "z", 0.01, -0.14, "sidewalkNew");
       W.floor(-1.2, 21.4, 1.2, 22.0, -0.145, "tactile");
-      W.box(-1.45, -0.15, 19.6, -1.2, 0.012, 22.0, "#d9d6cf", { solid: false });
-      W.box(1.2, -0.15, 19.6, 1.45, 0.012, 22.0, "#d9d6cf", { solid: false });
+      W.box(-1.45, -0.15, 19.6, -1.2, 0.016, 22.0, "#d9d6cf", { solid: false });
+      W.box(1.2, -0.15, 19.6, 1.45, 0.016, 22.0, "#d9d6cf", { solid: false });
       // far sidewalk with a curb ramp
       W.floor(-120, 32, -1.2, 35, 0.01, "sidewalk");
       W.floor(1.2, 32, 120, 35, 0.01, "sidewalk");
       W.floor(-1.2, 32, 1.2, 32.6, -0.145, "tactile");
       W.ramp(-1.2, 32.6, 1.2, 34.4, "z", -0.14, 0.01, "sidewalkNew");
       W.floor(-1.2, 34.4, 1.2, 35, 0.01, "sidewalk");
-      W.box(-1.45, -0.15, 32, -1.2, 0.012, 34.4, "#d9d6cf", { solid: false });
-      W.box(1.2, -0.15, 32, 1.45, 0.012, 34.4, "#d9d6cf", { solid: false });
+      W.box(-1.45, -0.15, 32, -1.2, 0.016, 34.4, "#d9d6cf", { solid: false });
+      W.box(1.2, -0.15, 32, 1.45, 0.016, 34.4, "#d9d6cf", { solid: false });
       for (let x = -66; x <= 66; x += 11) W.treeX(x, 41 + ((x * 7) % 5), 1.3, 0, { lod: 1 });
       W.car(-5, 23.6, PI / 2, "#405a74", -0.15);
       W.car(14, 29.5, -PI / 2, "#c9c4ba", -0.15);
@@ -155,7 +155,7 @@
       W.wall("x", -40, -34.2, 24.2, 0, F + 10, 0.4, ["limestone", "paintGallery"]);
       W.wall("z", -34, -40, -8.5, 0, F + 10, 0.4, ["limestone", "paintGallery"]);
       W.wall("z", 24, -40, -8.5, 0, F + 10, 0.4, ["paintGallery", "limestone"], [W.hole(-14, 36 * IN, 2.13, F)]);
-      W.box(-34.5, F + 10, -40.5, 24.5, F + 10.6, -8.0, "#cbbfa8", { solid: false });
+      W.box(-34.5, F + 10.2, -40.5, 24.5, F + 10.6, -8.0, "#cbbfa8", { solid: false });
       for (const [a, b] of hallWin) W.window("x", -8.29, a, b, F + 4.2, F + 9.0, 1, { frame: "#3a3530", glass: "glass" });
       // windows on the east wing, and matching ones on the west wing
       for (let x = 13.5; x < 23; x += 3) for (const y of [F + 1.2, F + 5.4]) { W.window("x", -8.29, x, x + 1.4, y, y + 2.6, 1, { frame: "#3a3530" }); W.windowTrim("x", -8.3, x, x + 1.4, y, y + 2.6, 1); }
@@ -209,7 +209,7 @@
 
       // ---- the sloped side walkway and the east entrance
       W.ramp(24.2, -11, 26.9, 7, "z", F, 0.01, "sidewalkNew");
-      W.floor(24.2, -16.5, 26.9, -11, F, "sidewalkNew", { thick: F + 0.2 });
+      W.floor(24.0, -16.5, 26.9, -11, F, "sidewalkNew", { thick: F + 0.2 }); // starts right at the door, so there is no gap under it
       W.railing([[26.85, 7.2], [26.85, -11], [26.85, -16.4]], [0.01, F, F], { h: 0.95 });
       W.railing([[24.3, -16.45], [26.85, -16.45]], F, { h: 0.95 });
       W.box(24.6, F + 2.5, -15.2, 26.9, F + 2.7, -12.8, "#8d9399", { solid: false });
@@ -236,10 +236,10 @@
 
       // ---- Sculpture Hall
       const matte = fixes.msGlare === "shades";
-      W.floor(-11.9, -29.9, 11.9, -8.7, F + 0.002, matte ? AI.mat("marbleCheck", { rough: 0.7 }) : "marbleCheck", { thick: 0.05, surf: "tile" });
+      W.floor(-11.9, -29.9, 11.9, -8.7, F + 0.006, matte ? AI.mat("marbleCheck", { rough: 0.7 }) : "marbleCheck", { thick: 0.05, surf: "tile" });
       {
         // an inlaid border of dark marble with brass lines, and a round medallion under the chandelier
-        const hy = F + 0.002, bx0 = -11.4, bx1 = 11.4, bz0 = -29.4, bz1 = -9.15, bw = 0.55;
+        const hy = F + 0.006, bx0 = -11.4, bx1 = 11.4, bz0 = -29.4, bz1 = -9.15, bw = 0.55;
         const dark = AI.mat("marbleDark", matte ? { rough: 0.7 } : {});
         W.box(bx0, hy, bz0, bx1, hy + 0.004, bz0 + bw, dark, { solid: false, shadow: false });
         W.box(bx0, hy, bz1 - bw, bx1, hy + 0.004, bz1, dark, { solid: false, shadow: false });
@@ -265,7 +265,7 @@
         for (const [a, b] of hallWin) W.box(a + 0.05, F + 4.25, -8.32, b - 0.05, F + 8.95, -8.3, AI.mat("#d9cdb5", { opacity: 0.88 }), { solid: false, shadow: false });
       } else {
         // sun patches on the polished floor
-        for (const [a, b] of hallWin) W.box(a + 0.3, F + 0.006, -13.4, b + 0.8, F + 0.008, -9.0, AI.mat("#fff8e6", { emissive: "#fff1cc", emissiveIntensity: 1.7, opacity: 0.62 }), { solid: false, shadow: false });
+        for (const [a, b] of hallWin) W.box(a + 0.3, F + 0.012, -13.4, b + 0.8, F + 0.014, -9.0, AI.mat("#fff8e6", { emissive: "#fff1cc", emissiveIntensity: 1.7, opacity: 0.62 }), { solid: false, shadow: false });
       }
       W.area(-12, -30, 12, -8.5, { hemi: 1.25, exposure: 1.3, sun: 1, lux: 900, glare: matte ? 0 : 1 });
       // sculptures and benches
@@ -346,7 +346,7 @@
       W.sign(0, F + 3.0, -14.3, 1.6, 0.4, 0, { bg: "#1f3d2d", fg: "#fff", lines: [{ text: "Information", size: 0.5, bold: true }] });
 
       // ---- east corridor and the restroom
-      W.floor(12, -16, 24, -12, F + 0.002, "tileFloor", { thick: 0.05 });
+      W.floor(12, -16, 24, -12, F + 0.006, "tileFloor", { thick: 0.05 });
       W.wall("x", -16.1, 12.15, 24, F, F + 3.5, 0.2, ["tileWhite", "paintGallery"], [W.hole(17.3, 34 * IN, 2.13, F)]);
       W.wall("x", -11.9, 12.15, 24, F, F + 3.5, 0.2, ["paintGallery", "paintGallery"]);
       W.box(12, F + 3.5, -16.2, 24, F + 3.65, -11.8, "#f4f1ea", { solid: false });
@@ -375,7 +375,7 @@
 
       // ---- gallery hallway (dim) with a display case sticking out
       const bright = fixes.msHall === "light";
-      W.floor(-22, -15, -12, -13.4, F + 0.002, "woodDark", { thick: 0.05 });
+      W.floor(-22, -15, -12, -13.4, F + 0.006, "woodDark", { thick: 0.05 });
       W.wall("x", -15.1, -21.9, -12.15, F, F + 3.5, 0.2, ["paintGallery", "paintDark"]);
       W.wall("x", -13.3, -21.9, -12.15, F, F + 3.5, 0.2, ["paintDark", "paintGallery"]);
       W.box(-22, F + 3.5, -15.2, -12, F + 3.65, -13.2, "#d9d5cc", { solid: false });
@@ -390,7 +390,7 @@
       for (let i = 0; i < 3; i++) W.cyl(cx0 + 0.5 + i * 0.75, F + 0.85, (cz0 + cz1) / 2, 0.1, 0.22 + i * 0.05, ["#b5651d", "#2e6f8e", "#d4c19c"][i], { solid: false, name: "case_v" + i, rTop: 0.06 });
 
       // ---- painting gallery
-      W.floor(-33.8, -25.9, -22.1, -8.7, F + 0.002, "parquet", { thick: 0.05, surf: "wood" });
+      W.floor(-33.8, -25.9, -22.1, -8.7, F + 0.006, "parquet", { thick: 0.05, surf: "wood" });
       W.wall("x", -26, -34, -22, F, F + 5.5, 0.2, ["paintGallery", "paintGallery"]);
       W.wall("z", -22, -26, -8.5, F, F + 5.5, 0.2, ["paintGallery", "paintGallery"], [{ a0: -15, a1: -13.4, b0: F - 0.01, b1: F + 3.0 }]);
       W.box(-34, F + 5.5, -26, -22, F + 5.65, -8.5, "#f4f1ea", { solid: false });
