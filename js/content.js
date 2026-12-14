@@ -10,6 +10,11 @@
   AI.TEXT = {
     title: "Access Inspector",
     tagline: "Inspect a place for accessibility barriers. Then go through it as someone who lives with your choices.",
+    rewards: [
+      { id: "pet", pct: 50, name: "A pet", desc: "Adopt a dog or a cat that follows you around while you inspect." },
+      { id: "kit", pct: 75, name: "Pro inspector kit", desc: "A gold Pro Inspector badge on your reports, and a bright safety vest for your pet." },
+      { id: "luxury", pct: 100, name: "The penthouse", desc: "A luxury apartment to inspect, with its own barriers to find." },
+    ],
     startEnergy: 10,
     costNote: "Fix costs are simplified game estimates, not real quotes. The repair bill adds them up so you can see what accessibility costs the people who manage a building.",
     disclaimer:

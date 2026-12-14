@@ -22,7 +22,8 @@
     captions: true,
     textSize: "normal", // normal | large | larger
     showFps: false,
-    moveSpeed: 1, // walking speed, 0.6 to 1.6 times the normal speed
+    moveSpeed: 1,
+    autoMeasure: false, // walking speed, 0.6 to 1.6 times the normal speed
     autoScale: 1, // the resolution Automatic graphics settled on last time (0.6 to 1), so it starts there
     padLayout: "standard", // standard | swapAB | swapSticks | both
     keys: null, // filled in below
@@ -154,7 +155,20 @@
   const progress = read(PKEY) || { finished: {}, best: {} };
   progress.finished = progress.finished || {};
   progress.best = progress.best || {};
+  progress.rewards = progress.rewards && typeof progress.rewards === "object" ? progress.rewards : {};
+  if (progress.pet && (typeof progress.pet !== "object" || !progress.pet.name)) delete progress.pet;
   AI.progress = progress;
+  // Unlock every reward this score reaches. Returns the ones that are new.
+  AI.grantRewards = (pct) => {
+    const fresh = [];
+    for (const t of (AI.TEXT && AI.TEXT.rewards) || []) if (pct >= t.pct && !progress.rewards[t.id]) { progress.rewards[t.id] = true; fresh.push(t.id); }
+    if (fresh.length) AI.saveProgress();
+    return fresh;
+  };
+  AI.setPet = (info) => {
+    progress.pet = info ? { kind: info.kind === "cat" ? "cat" : "dog", coat: String(info.coat || ""), name: String(info.name || "").slice(0, 16) } : undefined;
+    AI.saveProgress();
+  };
   AI.saveProgress = () => write(PKEY, progress);
   // An unfinished inspection, so you can pick up where you left off.
   const RKEY = "accessInspector.run.v1";

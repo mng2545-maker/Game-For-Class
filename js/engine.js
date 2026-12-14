@@ -1152,6 +1152,7 @@
 
     click(ndc) {
       if (this.paused) return;
+      this.lastNdc = ndc || null;
       const t = this.pickRay(ndc);
       this.emit("click", t);
     }
@@ -1296,6 +1297,7 @@
     return t;
   }
 
+  AI.labelTexture = (text) => labelTexture(text);
   function labelTexture(text) {
     const c = document.createElement("canvas");
     c.width = 512;

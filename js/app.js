@@ -12,6 +12,7 @@
   const LOC_ORDER = ["university", "zoo", "museum"];
 
   let E;
+  let M = null; // measuring with the tools in the world (js/measure.js)
   const S = {
     screen: "title",
     phase: null, // practice | p1 | p2
@@ -85,6 +86,7 @@
   // ================================================================ screens
   function showScreen(html, o = {}) {
     closePanel(true);
+    stopMeasuring();
     $("#toasts").innerHTML = ""; // messages from the 3D view don't carry over
     $("#toasts").style.top = "";
     $("#captions").hidden = true;
@@ -176,6 +178,7 @@
           <button class="${saved ? "" : "primary"}" data-act="slides">Start with CHEC 101</button>
           <button data-act="select">${saved ? "Choose a place" : "Skip to choosing a place"}</button>
           <button data-act="settings">Settings</button>
+          <button data-act="rewards">Rewards${AI.progress && AI.progress.pet ? ` · ${esc(AI.progress.pet.name)}` : ""}</button>
         </div>
       </div>
       <div class="card" style="margin-top:2.5rem">
@@ -248,6 +251,7 @@
 
   // ================================================================ load a place
   function loadLoc(id, phase) {
+    stopMeasuring();
     S.loc = AI.LOCATIONS[id];
     S.phase = phase;
     rebuild(false);
@@ -277,7 +281,97 @@
           if (o.zone) W.zone(...o.zone, "obj:" + who + i, { obj: o.id, who, y: o.y });
         });
     refreshMarkers();
+    addPet(W);
     return W;
+  }
+
+  // ================================================================ rewards and the pet
+  const REWARDS = T.rewards;
+  const hasReward = (id) => !!(AI.progress && AI.progress.rewards && AI.progress.rewards[id]);
+  const scorePct = () => Math.round((points() / Math.max(1, spotsOf().length * 20)) * 100);
+  function addPet(W) {
+    const info = AI.progress && AI.progress.pet;
+    if (!info || !AI.Pet || (S.phase !== "practice" && S.phase !== "p1")) return;
+    const full = { ...info, vest: hasReward("kit") };
+    const key = JSON.stringify(full);
+    if (!S.pet || S.pet.key !== key) {
+      S.pet = new AI.Pet(full);
+      S.pet.key = key;
+    }
+    S.pet.attach(E, W);
+  }
+  const PET_LINES = {
+    dog: ["{n} wags happily.", "{n} leans into your hand.", "{n} flops over for a belly rub.", "{n} sniffs your tape measure, just to check."],
+    cat: ["{n} purrs.", "{n} bumps their head against your hand.", "{n} blinks slowly at you. That's cat for \"I like you.\"", "{n} pretends not to care, then follows you anyway."],
+  };
+  function petPet() {
+    if (!S.pet) return;
+    S.pet.petted();
+    const lines = PET_LINES[S.pet.kind];
+    S.petLine = ((S.petLine ?? -1) + 1) % lines.length;
+    toast(lines[S.petLine].replace("{n}", S.pet.info.name), "good", 2500, true);
+    sfx("success");
+  }
+
+  // The score meter with the three reward levels, and what each one gives.
+  function rewardsHTML(pct, fresh = []) {
+    const tiers = REWARDS.map((t) => {
+      const got = hasReward(t.id), isNew = fresh.includes(t.id);
+      return `<li class="tier ${got ? "got" : ""} ${isNew ? "new" : ""}">
+        <span class="pct">${t.pct}%</span>
+        <span class="what"><strong>${esc(t.name)}</strong>${isNew ? ' <span class="tag new">New!</span>' : got ? ' <span class="tag">Unlocked</span>' : ""}<small>${esc(t.desc)}</small></span>
+      </li>`;
+    }).join("");
+    const pet = AI.progress.pet;
+    return `${pct == null ? "" : `<div class="meter" role="img" aria-label="Inspection score ${pct}%. Rewards at 50, 75 and 100 percent."><span style="width:${Math.min(100, pct)}%"></span>${REWARDS.map((t) => `<i style="left:${t.pct}%"></i>`).join("")}</div>`}
+      <ol class="tiers">${tiers}</ol>
+      ${hasReward("pet") ? `<p>${pet ? `Your ${pet.kind}: <strong>${esc(pet.name)}</strong>. ` : ""}<button type="button" class="${pet ? "" : "primary"}" data-act="adopt">${pet ? "Change your pet" : "Adopt your pet"}</button></p>` : ""}`;
+  }
+
+  function rewardsPanel() {
+    const best = Object.values(AI.progress.best || {}).reduce((m, b) => Math.max(m, Math.round((b.points / Math.max(1, b.max)) * 100)), 0);
+    openPanel(`<h2 id="panel-title">Rewards</h2>
+      <p>Score well on an inspection to earn rewards. Your score is your inspector points: finding each barrier and picking a fix that works.</p>
+      <p>Your best score so far: <strong>${best}%</strong></p>
+      ${rewardsHTML(best)}
+      <div class="panel-foot"><button class="primary" data-act="closePanel">Close</button></div>`, "center", "rewards");
+  }
+
+  function adoptPanel() {
+    const cur = AI.progress.pet;
+    const A = (S.adopt = S.adopt || { kind: cur ? cur.kind : "dog", coat: cur ? cur.coat : "", name: cur ? cur.name : "" });
+    const coats = AI.PET_COATS[A.kind];
+    if (!coats.some((c) => c.id === A.coat)) A.coat = coats[0].id;
+    const typed = $("#pet-name");
+    if (typed) A.name = typed.value;
+    const suggest = AI.PET_NAMES[A.kind][0];
+    openPanel(`<h2 id="panel-title">${cur ? "Change your pet" : "Adopt a pet"}</h2>
+      <p>Your pet follows you in the practice room and while you inspect. Point at them and click to say hello.</p>
+      <h3 id="pet-kind-lbl">Dog or cat?</h3>
+      <div class="row" role="group" aria-labelledby="pet-kind-lbl">${["dog", "cat"].map((k) => `<button type="button" data-act="petKind" data-arg="${k}" aria-pressed="${A.kind === k}">${k === "dog" ? "Dog" : "Cat"}</button>`).join("")}</div>
+      <h3 id="pet-coat-lbl">Coat</h3>
+      <div class="row" role="group" aria-labelledby="pet-coat-lbl">${coats.map((c) => `<button type="button" class="coat" data-act="petCoat" data-arg="${c.id}" aria-pressed="${A.coat === c.id}"><span class="swatch" style="background:linear-gradient(135deg, ${c.body} 55%, ${c.light} 55%)" aria-hidden="true"></span>${esc(c.label)}</button>`).join("")}</div>
+      <h3><label for="pet-name">Name</label></h3>
+      <input id="pet-name" type="text" maxlength="16" autocomplete="off" value="${esc(A.name || "")}" placeholder="${esc(suggest)}">
+      <p class="small">Ideas: ${AI.PET_NAMES[A.kind].map(esc).join(", ")}.</p>
+      <div class="panel-foot"><button data-act="adoptCancel">Not now</button><button class="primary" data-act="adoptYes">${cur ? "Save" : "Adopt"}</button></div>`, "center", "adopt");
+  }
+
+  function adoptYes() {
+    const A = S.adopt;
+    const name = (($("#pet-name") || {}).value || "").replace(/[<>]/g, "").trim().slice(0, 16) || AI.PET_NAMES[A.kind][0];
+    AI.setPet({ kind: A.kind, coat: A.coat, name });
+    S.adopt = null;
+    S.pet = null;
+    sfx("success");
+    closePanel();
+    afterRewardsChange();
+    toast(`${name} will join you in the practice room and on your next inspection.`, "good", 4500);
+  }
+  function afterRewardsChange() {
+    if (S.phase === "report") showReport();
+    else if (S.phase === null && $("#screen h1") && /Where will you inspect/.test($("#screen h1").textContent)) showSelect();
+    else if (!in3D() && $("#screen .title-block")) showTitle();
   }
 
   function refreshMarkers() {
@@ -382,6 +476,7 @@
 
   // ================================================================ choose a place
   const PICS = {
+    penthouse: `<svg class="pic" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2b4a"/><stop offset="1" stop-color="#e3a36b"/></linearGradient></defs><rect width="300" height="150" fill="url(#pg)"/>${[[20, 70, 30], [60, 40, 26], [95, 85, 22], [200, 55, 34], [245, 30, 28], [278, 75, 20]].map(([x, y, w]) => `<rect x="${x}" y="${y}" width="${w}" height="${150 - y}" fill="#2a3550"/>`).join("")}<rect x="120" y="18" width="62" height="132" fill="#e9e2d4"/><rect x="114" y="14" width="74" height="8" fill="#c9a24a"/>${[0, 1, 2, 3, 4, 5, 6].map((r) => [0, 1, 2].map((c) => `<rect x="${128 + c * 17}" y="${30 + r * 16}" width="11" height="10" fill="${r === 0 ? "#ffd98a" : "#9fb4c8"}"/>`).join("")).join("")}</svg>`,
     university: `<svg class="pic" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="300" height="150" fill="#8fbbe3"/><rect x="40" y="30" width="220" height="100" fill="#9c4a32"/>${[0, 1, 2].map((r) => [0, 1, 2, 3, 4, 5].map((c) => `<rect x="${55 + c * 35}" y="${40 + r * 26}" width="18" height="16" fill="#2a3644"/>`).join("")).join("")}<rect x="125" y="100" width="50" height="30" fill="#cfe6ee"/><rect x="0" y="130" width="300" height="20" fill="#bdb9b0"/></svg>`,
     zoo: `<svg class="pic" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="300" height="150" fill="#9ccbe8"/><rect y="95" width="300" height="55" fill="#4f7a35"/><path d="M0 120 Q150 80 300 120 V150 H0Z" fill="#c8b79a"/>${[30, 80, 220, 270].map((x) => `<rect x="${x - 3}" y="60" width="6" height="40" fill="#5b4636"/><circle cx="${x}" cy="55" r="22" fill="#3f6b2f"/>`).join("")}<rect x="120" y="55" width="60" height="45" fill="#7d6a52"/><rect x="128" y="45" width="44" height="12" fill="#f6f4ef"/></svg>`,
     museum: `<svg class="pic" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="300" height="150" fill="#a9c7e3"/><rect x="50" y="40" width="200" height="75" fill="#d9cfbd"/><path d="M40 40 L150 12 L260 40Z" fill="#cbbfa9"/>${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="${78 + i * 29}" y="48" width="10" height="60" fill="#efe8da"/>`).join("")}${[0, 1, 2, 3].map((i) => `<rect x="${60 - i * 6}" y="${115 + i * 9}" width="${180 + i * 12}" height="9" fill="#bfb6a6"/>`).join("")}</svg>`,
@@ -407,6 +502,14 @@
             </span>
           </button>`;
         }).join("")}
+        <div class="place locked ${hasReward("luxury") ? "unlocked" : ""}" role="group" aria-label="The penthouse">
+          ${PICS.penthouse}
+          <span class="txt">
+            <span class="name">The penthouse ${hasReward("luxury") ? '<span class="tag new">Unlocked</span>' : '<span class="tag">Locked</span>'}</span>
+            <span class="where">Luxury apartment</span>
+            <span class="blurb">${hasReward("luxury") ? "You earned it. This luxury apartment is being built now. Check back soon." : "Score 100% on any inspection to unlock a luxury apartment to inspect."}</span>
+          </span>
+        </div>
       </div>
       <p class="note">${esc(T.disclaimer)}</p>
       <div class="endnav"><button data-act="title">Title screen</button><button data-act="practice">Practice room</button></div>
@@ -479,6 +582,7 @@
   }
 
   function startP1(id) {
+    S.freshRewards = [];
     S.fixes = {};
     S.insp = {};
     S.who = {};
@@ -538,8 +642,9 @@
     const st = S.insp[spot.id];
     if (st.tried.includes(t)) return;
     if (t === spot.tool) {
-      st.tool = true;
       st.wrong = null;
+      if (M && !AI.settings.autoMeasure && (S.phase === "p1" || S.phase === "practice")) return startMeasure(spot);
+      st.tool = true;
       if (spot.measure) rebuildKeep();
     } else {
       st.tried.push(t);
@@ -549,6 +654,36 @@
     inspectPanel(spot);
     const focusTarget = st.tool ? $('#panel [data-act="answer"]') : $(`#panel [data-act="tool"]:not([aria-disabled])`);
     if (focusTarget) focusTarget.focus();
+  }
+
+  // Close the panel and use the tool on the spot itself. The reading comes in when you've measured.
+  function startMeasure(spot) {
+    const st = S.insp[spot.id];
+    closePanel();
+    S.measuring = spot.id;
+    M.start(spot, spot.tool, {
+      laser: spot.tool === "tape" && hasReward("kit"),
+      onStep: (hint) => {
+        S.measureHint = hint;
+        updateHUD();
+        if (hint) toast(hint, "info", 2600, true);
+      },
+      done: () => {
+        S.measuring = null;
+        S.measureHint = "";
+        st.tool = true;
+        if (spot.measure) rebuildKeep();
+        sfx("correct");
+        inspectPanel(spot);
+        const f = $('#panel [data-act="answer"]');
+        if (f) f.focus();
+      },
+    });
+  }
+  function stopMeasuring() {
+    if (M) M.clear();
+    S.measuring = null;
+    S.measureHint = "";
   }
 
   function answer(a) {
@@ -681,14 +816,21 @@
     const pos = spotsOf().filter((s) => !s.barrier);
     const bars = spotsOf().filter((s) => s.barrier);
     const right = spotsOf().filter((s) => S.insp[s.id] && S.insp[s.id].correct).length;
+    const score = scorePct();
+    const fresh = AI.grantRewards(score);
+    if (fresh.length) {
+      S.freshRewards = [...new Set([...(S.freshRewards || []), ...fresh])];
+      setTimeout(() => { sfx("success"); toast(`New reward${fresh.length > 1 ? "s" : ""}: ${fresh.map((id) => REWARDS.find((t) => t.id === id).name).join(", ")}!`, "good", 5000, true); }, 400);
+    }
     showScreen(`
       <p class="kicker noprint">Phase 1 complete</p>
-      <h1>Audit report: ${esc(L.name)}</h1>
+      <h1>Audit report: ${esc(L.name)}${hasReward("kit") ? ' <span class="pro-badge">Pro Inspector</span>' : ""}</h1>
       <p class="small">${esc(L.where)} · Inspector points: <strong>${points()}</strong> of ${spotsOf().length * 20} · You scored ${right} of ${spotsOf().length} spots correctly · Repair bill ${money(spent())}</p>
       <div class="card"><h2>CHEC score</h2>
         <p>The CHEC scores each item Yes (1 point) or No (0 points), then turns the total into a score out of 100.</p>
         <div class="score">${block("M", "CHEC-M (mobility)")}${block("LV", "CHEC-LV (low vision)")}</div>
       </div>
+      <div class="card noprint rewards"><h2>Inspection score: ${score}%</h2>${rewardsHTML(score, S.freshRewards || [])}</div>
       <div class="card"><h2>Positives</h2><ul>${pos.map((s) => `<li><strong>${esc(s.name)}:</strong> ${esc(s.reading)}. ${esc(s.checklist.map((c) => c.id).join(", "))} <span class="yes">Yes</span></li>`).join("")}</ul></div>
       <div class="card"><h2>Barriers</h2>
         <table><thead><tr><th>Barrier</th><th>Measured</th><th>CHEC item</th><th>Your fix</th></tr></thead><tbody>
@@ -974,6 +1116,10 @@
       goals = `<strong>Goal</strong><ol>${objs.map((o, i) => `<li class="${i < R.obj ? "done" : i === R.obj ? "now" : "later"}">${esc(o.text)}</li>`).join("")}</ol>`;
       buttons = `<button data-act="help">Help (${esc(keyOf("help"))})</button><button data-act="giveup">Go home</button>`;
     }
+    if (S.measuring && M && M.active) {
+      goals = `<strong class="measuring">${esc(S.measureHint || "Measuring…")}</strong>`;
+      buttons = `<button data-act="measureAuto">Measure for me</button><button data-act="measureCancel">Cancel</button>`;
+    }
     $("#hud-info").innerHTML = info;
     $("#hud-goals").innerHTML = goals;
     $("#hud-buttons").innerHTML = buttons + `<button data-act="pause">Menu (Esc)</button>`;
@@ -1071,6 +1217,7 @@
       ${range("moveSpeed", "Walking speed", 0.6, 1.6, 0.1, (v) => (+v).toFixed(1) + "×")}
       ${range("sensitivity", "Look speed", 0.3, 2.5, 0.1, (v) => (+v).toFixed(1) + "×")}
       ${check("invertY", "Invert looking up and down")}
+      ${check("autoMeasure", "Measure for me", "Skips aiming the tools: the reading comes straight away. Handy with a screen reader or switch controls.")}
       ${select("padLayout", "Controller layout", { standard: "Standard", swapAB: "Swap A and B", swapSticks: "Swap the sticks (left-handed)", both: "Swap A and B, and the sticks" })}
       <h3>Display</h3>
       ${select("quality", "Graphics quality", QUALITY_LABEL)}
@@ -1699,7 +1846,13 @@
 
   // ================================================================ events
   function onClick(t) {
-    if (!t) return;
+    if (!t && !(M && M.active)) return;
+    if (M && M.active) {
+      const miss = M.click(E.lastNdc);
+      if (miss) toast(miss, "warn", 2500);
+      return;
+    }
+    if (t.type === "pet") return petPet();
     if (t.type === "spot") {
       const s = spotById(t.id);
       if (s) inspectPanel(s);
@@ -1793,6 +1946,19 @@
     practice: () => startPractice(),
     keepPracticing: () => closePanel(),
     select: () => showSelect(),
+    measureAuto: () => { if (M && M.active) M.auto(); },
+    measureCancel: () => {
+      const id = S.measuring;
+      stopMeasuring();
+      updateHUD();
+      if (id) inspectPanel(spotById(id));
+    },
+    rewards: () => rewardsPanel(),
+    adopt: () => { S.adopt = null; adoptPanel(); },
+    petKind: (k) => { S.adopt.kind = k; adoptPanel(); const b = $(`#panel [data-act="petKind"][data-arg="${k}"]`); if (b) b.focus(); },
+    petCoat: (c) => { S.adopt.coat = c; adoptPanel(); const b = $(`#panel [data-act="petCoat"][data-arg="${c}"]`); if (b) b.focus(); },
+    adoptYes: () => adoptYes(),
+    adoptCancel: () => { S.adopt = null; closePanel(); },
     brief: (id) => showBrief(id),
     startP1: (id) => startP1(id),
     closePanel: () => closePanel(),
@@ -1880,8 +2046,10 @@
       return noGraphics(err);
     }
     AI.engine = E;
+    M = AI.Measure ? new AI.Measure(E) : null;
     E.on("pad", padMenu);
-    E.on("frame", () => {
+    E.on("frame", (dt) => {
+      if (M) M.update(dt);
       updateCompass();
       if (S.phase === "p1" && !E.paused) saveRun();
     });
@@ -1918,7 +2086,7 @@
   }
 
   // Test hooks for automated playtests.
-  AI.debug = { S, ACTS, speedTest: (o) => startSpeedTest(o), speedResult: () => lastSpeed, speedRunning: () => !!speedRun, describeAround, meet, objDone, spotById, inspectPanel, points, spent, isFixed, startP1, startP2, showReport, showEnd, chooseFix, answer, chooseTool, onClick, toast };
+  AI.debug = { S, ACTS, get measure() { return M; }, startMeasure, scorePct, rewardsPanel, speedTest: (o) => startSpeedTest(o), speedResult: () => lastSpeed, speedRunning: () => !!speedRun, describeAround, meet, objDone, spotById, inspectPanel, points, spent, isFixed, startP1, startP2, showReport, showEnd, chooseFix, answer, chooseTool, onClick, toast };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

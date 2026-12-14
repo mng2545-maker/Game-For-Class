@@ -9,7 +9,7 @@ Each item says how it was checked:
 
 Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outside review, but every item marked Test can be checked again by anyone: run `npm test` in `tests/`.
 
-**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 296 checks in 8 suites, all passing (smoke 13, physics 37, systems 87, accessibility 35, practice 15, visitors 12 on this version; performance 63 and other browsers 34 on the version before the new controls).
+**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 9 suites. On the latest version: smoke 13, physics 37, systems 87, accessibility 38, practice 20, gameplay 31 and visitors 12 pass. Performance (63) and other browsers (34) last passed before the new controls and pet and are re-run before each release.
 
 ## 1. Stability
 

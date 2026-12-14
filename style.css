@@ -268,3 +268,26 @@ body.reduce-motion #fade { transition-duration: 0.12s !important; }
 #stick[hidden] { display: none; }
 #stick span { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(255, 213, 74, 0.85); }
 #view { touch-action: none; }
+
+/* rewards */
+.meter { position: relative; height: 14px; border-radius: 7px; background: rgba(255, 255, 255, 0.12); margin: 0.6rem 0 1rem; overflow: visible; }
+.meter > span { display: block; height: 100%; border-radius: 7px; background: linear-gradient(90deg, #ffd54a, #ffb36b); }
+.meter > i { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: var(--fg, #fff); border-radius: 2px; }
+.tiers { list-style: none; padding: 0; margin: 0 0 0.8rem; display: grid; gap: 0.5rem; }
+.tier { display: flex; gap: 0.9rem; align-items: flex-start; padding: 0.6rem 0.8rem; border: 2px solid var(--line); border-radius: 12px; opacity: 0.75; }
+.tier.got { opacity: 1; border-color: var(--green); }
+.tier.new { border-color: var(--yellow); box-shadow: 0 0 0 3px rgba(255, 213, 74, 0.25); }
+.tier .pct { font-weight: 800; font-size: 1.15rem; min-width: 3.2rem; color: var(--yellow); }
+.tier .what small { display: block; color: var(--muted); }
+.tag.new { background: var(--yellow); color: #111; }
+.pro-badge { display: inline-block; vertical-align: middle; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.25rem 0.7rem; border-radius: 999px; color: #2a1d00; background: linear-gradient(135deg, #ffe27a, #d9a520); box-shadow: 0 2px 8px rgba(217, 165, 32, 0.45); }
+.place.locked { display: flex; flex-direction: column; border-radius: var(--radius); border: 2px dashed var(--line); overflow: hidden; opacity: 0.8; }
+.place.locked.unlocked { border-style: solid; border-color: var(--yellow); opacity: 1; }
+.place.locked:not(.unlocked) .pic { filter: grayscale(0.7) brightness(0.7); }
+#panel button.coat { display: inline-flex; align-items: center; gap: 0.5rem; }
+.swatch { display: inline-block; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.6); }
+#pet-name { font: inherit; padding: 0.55rem 0.8rem; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); color: inherit; width: min(100%, 18rem); }
+#pet-name:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+/* measuring */
+#hud-goals .measuring { display: inline-block; padding: 0.35rem 0.7rem; border-radius: 8px; background: rgba(255, 207, 38, 0.16); border: 2px solid #ffcf26; }

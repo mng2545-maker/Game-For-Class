@@ -10,6 +10,9 @@ const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
   await page.addScriptTag({ content: axeSrc });
   const check = async (name) => {
     await sleep(250);
+    // Screens and panels fade in. On a slow test machine the fade can still be halfway,
+    // which would make the text look faint to the checker, so let it finish first.
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.effect.getComputedTiming().iterations === Infinity || a.playState !== "running"), null, { timeout: 15000 }).catch(() => {});
     const v = await page.evaluate(async () => {
       const res = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] }, resultTypes: ["violations"], preload: false });
       return res.violations.map((v) => `${v.impact} ${v.id} (${v.nodes.length}): ${v.help} -> ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")}`);
@@ -34,6 +37,9 @@ const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
   await page.evaluate(() => AI.debug.chooseTool("force"));
   await check("inspect: wrong tool");
   await page.evaluate(() => { const s = AI.debug.S.loc.spots[3]; AI.debug.chooseTool(s.tool); });
+  await sleep(200);
+  await check("inspect: measuring in the room");
+  await page.evaluate(() => AI.debug.measure.auto(true));
   await check("inspect: reading");
   await page.evaluate(() => AI.debug.answer("no"));
   await check("inspect: fixes");
@@ -47,6 +53,10 @@ const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
   await act("closePanel");
   await page.evaluate(() => { const D = AI.debug; for (const s of D.S.loc.spots) D.S.insp[s.id] = { tool: true, tried: [], answer: s.barrier ? "no" : "yes", correct: true }; D.S.fixes = { msRails: "extend", msCase: "move", msDesk: "shelf" }; });
   await act("report"); await check("audit report");
+  await act("adopt"); await check("adopt a pet");
+  await act("adoptCancel");
+  await act("rewards"); await check("rewards");
+  await act("closePanel");
   await act("p2intro", "maya"); await check("phase 2 intro");
   await act("startP2", "maya");
   await sleep(1200);

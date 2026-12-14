@@ -9,8 +9,9 @@ A first-person 3D browser game about accessibility, built for a class on the Ame
    - **Maple Court Apartments**: based on my accessibility audit of a real building. Spots tagged "From my real audit" come from that audit.
    - **Riverbend Zoo**: the front gate, a steep hill, the sea lion overlook, a dark railroad underpass and a family restroom.
    - **Hillcrest Art Museum**: a street crossing, the grand front steps, a sunny sculpture hall, a dim hallway, a painting gallery and a restroom.
-3. **Phase 1: Inspect.** Walk around and find each yellow **?** marker. For each one, pick the right tool (tape measure, force gauge, light meter, angle finder, stopwatch, or look and listen), check the reading against the real CHEC item and decide whether it passes. Then choose fixes. Each one adds to a running repair bill on screen, so you see what accessibility costs the people who manage the building. You get an audit report with a CHEC score before and after your fixes.
+3. **Phase 1: Inspect.** Walk around and find each yellow **?** marker. For each one, pick the right tool (tape measure, force gauge, light meter, angle finder, stopwatch, or look and listen), then **use it on the thing itself**: click one end of a doorway, then the other, and the tape stretches between them and reads out as you go. Check the reading against the real CHEC item and decide whether it passes. (**Settings → Measure for me** skips the aiming.) Then choose fixes. Each one adds to a running repair bill on screen, so you see what accessibility costs the people who manage the building. You get an audit report with a CHEC score before and after your fixes.
 4. **Phase 2: Walk through it.** Play as **Maya**, who uses a manual wheelchair, and then as **Rosa**, who has low vision. You move the way they do. Narrow gaps, ledges, steep slopes and heavy doors stop Maya. Dim light and glare blur Rosa's view. Each barrier you missed or didn't fix costs energy.
+   **Rewards.** Your inspection score unlocks rewards: **50%** a pet (a dog or cat that follows you; point at it and click to say hello), **75%** the Pro Inspector kit (a gold badge on your reports, a laser measure, and a safety vest for your pet), **100%** a luxury apartment to inspect.
 5. **Wrap-up.** Results, a "Two views" comparison of what you saw and what they lived, what the fixes cost, a "Who's responsible?" activity and discussion questions.
 
 All three places are made up: their names, layouts, measurements and barriers were invented for teaching. The only exception is the apartment spots tagged "From my real audit", which are things I found at a real building. The game says so on the place-selection screen and the sources page.
@@ -70,6 +71,8 @@ All sound is made in code. There are no sound files. You hear footsteps that cha
 | `js/loc-university.js` | Maple Court Apartments |
 | `js/loc-zoo.js` | Riverbend Zoo |
 | `js/loc-museum.js` | Hillcrest Art Museum |
+| `js/pet.js` | The pet you earn, and how it follows you |
+| `js/measure.js` | Using the tape, laser, light meter and other tools on the thing itself |
 | `js/app.js` | Game flow: screens, inspection, repair bill, encounters, report, wrap-up, pause menu and settings |
 | `js/settings.js` | Settings, key choices and saved progress |
 | `js/audio.js` | Sound effects, background sound and captions, all made in code |
@@ -105,7 +108,8 @@ The `tests` folder drives the real game in a headless browser and checks it from
 | `physics` | 37 checks: each barrier stops the wheelchair, each fix lets it through, walking can do what it should, falling out of the world puts you back on solid ground, and movement stays fast to compute. |
 | `systems` | Settings and saving, the speed test, Continue, key changes, the pause menu, captions, sounds, the repair bill, no guide arrows outside practice, HUD layout at three sizes, the hover outline, the controller and its layouts, touch controls, a graphics-card reset, switching tabs, blocked storage, and the screen shown when 3D graphics can't start. |
 | `a11y` | The axe accessibility checker (WCAG 2.1 A and AA plus best practices) on every screen and panel. |
-| `practice` | The practice room played with the keyboard alone. |
+| `practice` | The practice room played with the keyboard alone, including measuring a doorway with the tape and skipping practice with P. |
+| `play` | Rewards at 50%, 75% and 100%, adopting and keeping a pet, the pet following and sitting, and measuring with each tool (aimed, "Measure for me", the laser, cancel). |
 | `perf` | Performance budgets at every place and quality level: CPU time per frame, no frame long enough to stutter, no shaders compiled mid-play, garbage collection, draw calls, triangles and graphics memory. Prints a table of the numbers. |
 | `browsers` | Plays the game in Firefox and in WebKit (the engine Safari uses): every place draws, keys, pointing at things, the pause menu, settings, a visit, the report, the speed test, sound, and no script errors. A browser that isn't installed is skipped. |
 | `visitors` | An autopilot plays Maya and Rosa through every place, with no fixes and with fixes. Every visit must play to its end, and with fixes, each visitor must reach her goal on her own. |
