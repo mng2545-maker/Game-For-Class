@@ -3,7 +3,7 @@
 // node run.js physics a11y -> only those
 const { spawnSync } = require("child_process");
 const path = require("path");
-const ALL = ["smoke", "physics", "systems", "a11y", "practice", "play", "perf", "browsers", "visitors"];
+const ALL = ["smoke", "physics", "elevator", "systems", "a11y", "practice", "play", "perf", "browsers", "visitors"];
 const pick = process.argv.slice(2);
 const list = pick.length ? ALL.filter((t) => pick.includes(t)) : ALL;
 const summary = [];

@@ -7,8 +7,8 @@ const DX = 300, UX = 420; // Maple Court Apartments: 3rd floor and apartment are
 
 const ROUTES = {
   university: {
-    maya: [[-22, -4], [-24, 6], [-24, 12.1], [-19, 12.3], [-11, 12.3], [-1, 12.3], [0, 11], [0, 2], [0, -4.6], ["click", 0, -6], [0, -9], [3.1, -14], [3.1, -23.2], ["click", 3.95, -23.8], [3.1, -25.0], ["click", 3.76, -25.05], [DX + 3.1, -22.8], [DX + 3.1, -20.2], [DX + 12, -20.2], ["click", DX + 12, -21.2], [UX + 1.5, -2.2], [UX + 3.0, -3.3], [UX + 5.8, -3.3], [UX + 5.8, -4.7], [UX + 5.6, -6.1], [UX + 7.0, -6.0]],
-    rosa: [[-30, 12.5], [-22.4, 12.5], [-22.4, 13.35], [-19, 13.35], [-11, 12.5], [-1, 12.5], [0, 11], [0, 2], [0, -4.6], ["click", 0, -6], [0, -9], [3.1, -14], [3.82, -17.3], [3.82, -19.6], [3.1, -21], [3.1, -23.2], ["click", 3.95, -23.8], [3.1, -25.0], ["click", 3.76, -25.05], [DX + 3.1, -22.8], [DX + 3.1, -20.2], [DX - 3, -20.2], ["click", DX - 3, -21.2], [UX + 1.5, -2.2], [UX + 2.2, -3.3], [UX + 2.2, -4.6], [UX + 2.8, -5.2]],
+    maya: [[-22, -4], [-24, 6], [-24, 12.1], [-19, 12.3], [-11, 12.3], [-1, 12.3], [0, 11], [0, 2], [0, -4.6], ["click", 0, -6], [0, -9], [3.1, -14], [3.1, -23.2], ["click", 3.95, -23.8], [3.1, -25.0], ["click", 3.76, -25.05, "3rd floor"], ["ride"], [DX + 3.1, -22.8], [DX + 3.1, -20.2], [DX + 12, -20.2], ["click", DX + 12, -21.2], [UX + 1.5, -2.2], [UX + 3.0, -3.3], [UX + 5.8, -3.3], [UX + 5.8, -4.7], [UX + 5.6, -6.1], [UX + 7.0, -6.0]],
+    rosa: [[-30, 12.5], [-22.4, 12.5], [-22.4, 13.35], [-19, 13.35], [-11, 12.5], [-1, 12.5], [0, 11], [0, 2], [0, -4.6], ["click", 0, -6], [0, -9], [3.1, -14], [3.82, -17.3], [3.82, -19.6], [3.1, -21], [3.1, -23.2], ["click", 3.95, -23.8], [3.1, -25.0], ["click", 3.76, -25.05, "3rd floor"], ["ride"], [DX + 3.1, -22.8], [DX + 3.1, -20.2], [DX - 3, -20.2], ["click", DX - 3, -21.2], [UX + 1.5, -2.2], [UX + 2.2, -3.3], [UX + 2.2, -4.6], [UX + 2.8, -5.2]],
   },
   zoo: {
     maya: [[0, 16], [0, 8], [0, -15.9], [0, -28], [2.5, -31.5], [-1, -36], [-1, -41.2], [8.6, -41.2], [10.5, -38], [8.6, -41.2], [-1, -41.2], [-3, -35], [-17.2, -35], [-25, -35], [-28.9, -34.3]],
@@ -47,10 +47,11 @@ async function visit(loc, who, fixes, verbose) {
     await page.waitForFunction(() => !document.querySelector("#fade").classList.contains("on"), null, { timeout: 15000 }).catch(() => {});
     await sleep(300);
   };
-  const clickNear = (x, z) => page.evaluate(([x, z]) => {
+  const clickNear = (x, z, only) => page.evaluate(([x, z, only]) => {
     const E = AI.engine; let best = null, bd = 3.2;
     for (const p of E.world.picks) {
       if (p.type !== "door" && p.type !== "button") continue;
+      if (only && !(p.prompt || "").includes(only)) continue; // e.g. one button of the elevator panel
       if (p.enabled && !p.enabled()) continue;
       const d = Math.hypot((p.x0 + p.x1) / 2 - x, (p.z0 + p.z1) / 2 - z);
       if (d < bd) { bd = d; best = p; }
@@ -59,7 +60,7 @@ async function visit(loc, who, fixes, verbose) {
     if (best.type === "door") { const dr = E.world.doors[best.id]; if (dr && dr.isOpen && !dr.o.act) return "already open"; }
     AI.debug.onClick(best);
     return best.type + ":" + (best.id || best.prompt);
-  }, [x, z]);
+  }, [x, z, only]);
   const answer = async (s) => {
     // pick the cheapest option that keeps the visit going, like a sensible player would
     const cost = (t) => (/Ends the visit|Leave without|Skip it and leave/.test(t) ? 99 : +((t.match(/−(\d+)/) || [0, 0])[1]));
@@ -72,11 +73,17 @@ async function visit(loc, who, fixes, verbose) {
   let stuckOut = null;
   outer: for (let wi = 0; wi < route.length; wi++) {
     const wp = route[wi];
+    if (wp[0] === "ride") {
+      // the elevator runs on game time, which the test fast-forwards (the game itself runs slowly here)
+      await page.evaluate(() => { const E = AI.engine; for (let i = 0; i < 300 && AI.elevator.mode !== "idle"; i++) E.simulate(0.1); E.simulate(0.2); });
+      log(`rode the elevator: ${JSON.stringify(await page.evaluate(() => ({ floor: AI.elevator.floor, x: +AI.engine.player.x.toFixed(1) })))}`);
+      continue;
+    }
     if (wp[0] === "click") {
       let s = await state();
       if (s.done) break;
       while (s.panel && s.opts.length) { await answer(s); s = await state(); }
-      const r = await clickNear(wp[1], wp[2]);
+      const r = await clickNear(wp[1], wp[2], wp[3]);
       log(`click near (${wp[1]}, ${wp[2]}) -> ${r}`);
       await settle();
       await sleep(600);
