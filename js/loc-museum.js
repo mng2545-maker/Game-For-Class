@@ -236,7 +236,7 @@
 
       // ---- Sculpture Hall
       const matte = fixes.msGlare === "shades";
-      W.floor(-11.9, -29.9, 11.9, -8.7, F + 0.002, matte ? AI.mat("marbleCheck", { rough: 0.7 }) : "marbleCheck", { thick: 0.05, surf: matte ? undefined : "tile" });
+      W.floor(-11.9, -29.9, 11.9, -8.7, F + 0.002, matte ? AI.mat("marbleCheck", { rough: 0.7 }) : "marbleCheck", { thick: 0.05, surf: "tile" });
       {
         // an inlaid border of dark marble with brass lines, and a round medallion under the chandelier
         const hy = F + 0.002, bx0 = -11.4, bx1 = 11.4, bz0 = -29.4, bz1 = -9.15, bw = 0.55;
@@ -418,7 +418,7 @@
       W.bench(-28.2, -17, PI / 2, F, { noBack: true, len: 2.2 });
       // gallery dressing: a rug, paneled lining, a crown molding, a cushion and corner palms
       {
-        const gx0 = -33.8, gx1 = -22.1, gz0 = -25.9, gz1 = -8.7, wh = 0.92;
+        const gx0 = -33.8, gx1 = -22.1, gz0 = -25.9, gz1 = -8.7, wh = 0.88;
         W.rugX(-31.6, -22.2, -24.3, -11.8, F + 0.006, "rugRed");
         W.pb(-31.75, F + 0.003, -22.35, -24.15, F + 0.005, -22.2, "gold", { shadow: false });
         const gE = [[-15, -13.4]];

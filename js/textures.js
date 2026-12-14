@@ -425,7 +425,7 @@
       return c;
     },
     // checkerboard of veined marble squares
-    marbleCheck({ light = "#efe9df", dark = "#6a6e6b", seed = 63, n = 4 }) {
+    marbleCheck({ light = "#efe9df", dark = "#a39b8b", seed = 63, n = 4 }) {
       const W = 512, [c, x] = makeCanvas(W), r = rng(seed), s = W / n;
       for (let i = 0; i < n; i++)
         for (let j = 0; j < n; j++) {

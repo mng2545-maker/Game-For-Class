@@ -920,7 +920,7 @@
       if (i % 3 === 0) this.pg(xf(T.oct(), x + Math.cos(a) * d, y + 0.06, z + Math.sin(a) * d, 0.06, 0.05, 0.06), i % 2 ? "fPink" : "fWhite", { shadow: false });
     }
   };
-  // A small waterfall down a wall that faces +x (its face at x), from yTop to yBot, zc the middle, wide across z.
+  // A small waterfall down a wall whose face looks toward -x (the face is at x), from yTop to yBot, zc the middle, wide across z.
   // Streaks of water and foam, a foam pool at the bottom. Flat colors, nothing solid.
   P.waterfallX = function (x, zc, wide, yTop, yBot) {
     const rnd = rand(77), h = yTop - yBot;
