@@ -110,7 +110,7 @@ The `tests` folder drives the real game in a headless browser and checks it from
 | Test | What it checks |
 | --- | --- |
 | `smoke` | Every place, both phases, both visitors, with and without fixes, and every wrap-up screen, with no errors. Load time, and no memory growth after loading places again and again. |
-| `physics` | 37 checks: each barrier stops the wheelchair, each fix lets it through, walking can do what it should, falling out of the world puts you back on solid ground, and movement stays fast to compute. |
+| `physics` | 52 checks: each barrier stops the wheelchair, each fix lets it through, walking can do what it should, falling out of the world puts you back on solid ground, and movement stays fast to compute. |
 | `systems` | Settings and saving, the speed test, Continue, key changes, the pause menu, captions, sounds, the repair bill, no guide arrows outside practice, HUD layout at three sizes, the hover outline, the controller and its layouts, touch controls, a graphics-card reset, switching tabs, blocked storage, and the screen shown when 3D graphics can't start. |
 | `a11y` | The axe accessibility checker (WCAG 2.1 A and AA plus best practices) on every screen and panel. |
 | `intro` | The animated intro: all seven scenes, captions and the text description, play, pause, back, next, slower pace, skip with a button and with Esc, the barrier taps, the doorway slider and the fix toggle, keyboard use, Reduce motion, and returning players. |

@@ -30,6 +30,28 @@ const { launch, openGame, suite } = require("./lib");
     T.check(`${loc}: loads in under 1.5 s`, r.loadMs < 1500, r.loadMs + " ms");
     T.check(`${loc}: both visitors, with and without fixes, and all 5 wrap-up screens`, r.screens && r.sources, r);
   }
+  // The sun's shadow follows you in whole texels along the light's own axes, so shadows don't crawl.
+  const snap = await page.evaluate(() => {
+    const E = AI.engine;
+    AI.debug.startP1("zoo");
+    const sh = E.sun.shadow, texel = (sh.camera.right - sh.camera.left) / sh.mapSize.x;
+    const f = E.sunOffset.clone().normalize(), r = new THREE.Vector3(0, 1, 0).cross(f).normalize(), u = f.clone().cross(r).normalize();
+    let worst = 0, steps = 0, moved = 0, last = null;
+    for (let i = 0; i < 80; i++) {
+      E.player.x = 0.013 * i; E.player.z = -4 + 0.007 * i; E.player.y = i > 40 ? 0.01 + 0.02 * (i - 40) : 0.01;
+      E.updateLights(0.016);
+      const c = E.sun.target.position;
+      const a = c.dot(r) / texel, b = c.dot(u) / texel;
+      worst = Math.max(worst, Math.abs(a - Math.round(a)), Math.abs(b - Math.round(b)));
+      // never more than one texel away from where you are
+      const P = E.player, pa = (P.x * r.x + P.y * r.y + P.z * r.z) / texel, pb = (P.x * u.x + P.y * u.y + P.z * u.z) / texel;
+      steps = Math.max(steps, Math.abs(a - pa), Math.abs(b - pb));
+      if (last && Math.abs(c.x - last.x) + Math.abs(c.z - last.z) > 1e-6) moved++;
+      last = c.clone();
+    }
+    return { texel, worst, steps, moved };
+  });
+  T.check("the sun shadow snaps to whole texels in light space and stays within a texel of you", snap.worst < 1e-3 && snap.steps <= 0.51 && snap.moved > 3, snap);
   // People: every kind builds, stays within the triangle budget, draws from the shared palette
   // (so the ones who stand still merge into the scenery), and gets a little life.
   const ppl = await page.evaluate(() => {

@@ -379,7 +379,10 @@
           maya: {
             title: "Stuck on the sill",
             text: "Your front wheels hit the marble sill and stop. You can't get over it.",
-            options: [{ label: "Back up and tip the chair up over the sill", cost: 3 }, { label: "Ask your host to lift you over it", cost: 1, help: "getting out to the terrace" }],
+            options: [
+              { label: "Back up and tip the chair up over the sill", cost: 3, do: (api) => { api.E.world.remove("phTerrace:sill"); api.E.teleport(5, -15.2, 0); } },
+              { label: "Ask your host to lift you over it", cost: 1, help: "getting out to the terrace", do: (api) => { api.E.world.remove("phTerrace:sill"); api.E.teleport(5, -15.2, 0); } },
+            ],
           },
         },
         who: "owner",
