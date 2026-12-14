@@ -291,3 +291,161 @@ body.reduce-motion #fade { transition-duration: 0.12s !important; }
 
 /* measuring */
 #hud-goals .measuring { display: inline-block; padding: 0.35rem 0.7rem; border-radius: 8px; background: rgba(255, 207, 38, 0.16); border: 2px solid #ffcf26; }
+
+/* ------------------------------------------------ CHEC 101 intro "video" (js/intro.js) */
+.intro { max-width: 900px; margin: 0 auto; }
+.intro-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin: 0 0 0.7rem; }
+.intro-top h1 { font-size: 1.7rem; margin: 0; }
+.intro-top .kicker { margin: 0 0 0.1rem; }
+.intro-returning { display: flex; align-items: center; gap: 0.8rem 1rem; flex-wrap: wrap; margin: 0 0 0.8rem; padding: 0.55rem 1rem; border-left: 6px solid var(--yellow); background: rgba(255, 213, 74, 0.09); border-radius: 0 10px 10px 0; }
+.intro-player { background: var(--bg); border: 2px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.intro-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.6rem 1rem 0.5rem; }
+.intro-title { font-size: 1.15rem; margin: 0; }
+.intro-title:focus { outline: none; }
+.intro-count { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.intro-body { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-areas: "stage side" "act side"; }
+.intro-stage { grid-area: stage; align-self: start; }
+.intro-side { grid-area: side; }
+.intro-act { grid-area: act; align-self: start; }
+.intro-stage { position: relative; aspect-ratio: 16 / 9; width: 100%; background: #111; }
+.intro-side { display: flex; flex-direction: column; background: #0c0e12; border-left: 2px solid var(--line); min-width: 0; }
+@media (max-width: 899px) { .intro-body { grid-template-columns: 1fr; grid-template-areas: "stage" "side" "act"; } .intro-side { border-left: 0; border-top: 2px solid var(--line); } }
+.intro-art, .intro-art svg { display: block; width: 100%; height: 100%; }
+.intro-hot { position: absolute; inset: 0; pointer-events: none; }
+.intro-hot[hidden], .intro-act[hidden], .intro-note[hidden] { display: none; }
+#screen .intro .intro-hot button.hot { position: absolute; transform: translate(-50%, -50%); width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: 50%; border: 3px solid #111; background: var(--yellow); color: #111; font-size: 1.35rem; font-weight: 800; line-height: 1; pointer-events: auto; animation: introPulse 1.6s ease-out infinite; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85); }
+#screen .intro .intro-hot button.hot:hover { background: #ffe27f; }
+#screen .intro .intro-hot button.hot.found { background: var(--green); animation: none; }
+.intro-live { padding: 0.8rem 1rem 0.75rem; flex: 1 1 auto; }
+.intro-caption { margin: 0; font-size: 1.25rem; line-height: 1.4; color: #fff; font-weight: 600; }
+.intro-feedback { margin: 0.5rem 0 0; padding: 0.45rem 0.8rem; border-left: 6px solid var(--blue); background: var(--bg2); border-radius: 0 8px 8px 0; font-size: 1.02rem; line-height: 1.4; }
+.intro-feedback:empty { display: none; }
+.intro-feedback[data-kind="yes"] { border-left-color: var(--green); }
+.intro-feedback[data-kind="yes"]::before { content: "✓ "; color: var(--green); font-weight: 800; }
+.intro-feedback[data-kind="no"] { border-left-color: var(--red); }
+.intro-feedback[data-kind="no"]::before { content: "✗ "; color: var(--red); font-weight: 800; }
+.intro-note { margin: 0; padding: 0 1rem 0.6rem; font-size: 0.82rem; color: var(--muted); }
+.intro-act { padding: 0.7rem 1rem 0.9rem; background: var(--bg); border-top: 2px solid var(--line); }
+.act-count { margin: 0; font-size: 1.05rem; }
+.act-slider { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 0.8rem; align-items: center; }
+.act-slider label { grid-column: 1 / -1; }
+.act-slider label { font-weight: 700; }
+.act-slider input[type="range"] { width: 100%; height: 36px; margin: 0; accent-color: var(--yellow); }
+.act-slider output { min-width: 4.8rem; text-align: right; color: var(--yellow); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+#screen .intro .act-btn { display: inline-flex; align-items: center; gap: 0.6rem; }
+#screen .intro .act-btn[aria-pressed="true"] { background: rgba(123, 216, 143, 0.18); border-color: var(--green); }
+.act-check { width: 1.35rem; height: 1.35rem; border-radius: 6px; border: 2px solid currentColor; display: inline-grid; place-items: center; font-weight: 800; }
+.act-btn[aria-pressed="true"] .act-check::before { content: "✓"; color: var(--green); }
+.intro-bar { height: 10px; border-radius: 5px; background: #3a3f48; overflow: hidden; margin: 0.9rem 0 0.2rem; }
+.intro-bar span { display: block; height: 100%; background: var(--yellow); transform-origin: 0 50%; transform: scaleX(0); transition: transform 0.12s linear; }
+.intro-dots ol { display: flex; justify-content: space-between; list-style: none; margin: 0; padding: 0; }
+#screen .intro .intro-dots button { min-height: 44px; min-width: 44px; padding: 0; border-radius: 50%; font-size: 0.9rem; }
+#screen .intro .intro-dots button.seen { border-color: var(--green); color: var(--green); }
+#screen .intro .intro-dots button[aria-current="step"] { background: var(--yellow); border-color: var(--yellow); color: #111; }
+.intro-controls { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.4rem 0 0.4rem; }
+#screen .intro .intro-controls button { padding: 0.5em 0.9em; }
+.intro-spacer { flex: 1 1 0; min-width: 0; }
+.intro-controls .state { display: inline-block; margin-left: 0.35rem; padding: 0 0.5rem; border-radius: 999px; background: #3a3f48; font-size: 0.8em; }
+#screen .intro button[aria-pressed="true"] { border-color: var(--yellow); }
+#screen .intro button[aria-pressed="true"] .state { background: var(--yellow); color: #111; }
+.intro-small { font-size: 0.85rem; color: var(--muted); margin: 0.3rem 0; }
+.intro-small[hidden] { display: none; }
+.intro-transcript { margin: 0.8rem 0 0; }
+.intro-transcript summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.intro-transcript ol { padding-left: 1.4em; font-size: 0.9rem; color: var(--muted); }
+.intro-transcript li { margin: 0 0 0.7em; }
+.intro-transcript em { color: var(--ink); font-style: normal; font-weight: 700; }
+@media (max-width: 700px) { .intro-caption { font-size: 1.1rem; } }
+
+/* the pictures: things appear as the captions reach them (the .intro element gets r0, r1, r2... as it goes) */
+.art-svg .m-wheel, .art-svg .m-head, .art-svg .r-leg, .art-svg .r-cane, .art-svg .wave, .art-svg .halo, .art-svg .fixramps, .art-svg .no-mark, .art-svg .tape-strip { transform-box: fill-box; }
+.art-svg .m-wheel { transform-box: fill-box; transform-origin: 50% 50%; }
+.art-svg .m-wheel.m-spin { animation: introSpin 2.4s linear infinite; }
+.art-svg .m-wheel.m-in { animation: introSpinIn var(--dur, 4.6s) cubic-bezier(0.2, 0.65, 0.3, 1) both; }
+.art-svg .m-head { transform-origin: 50% 100%; animation: introNod 4s ease-in-out infinite; }
+.art-svg .roll-in { --rot: -875deg; --dur: 4.6s; animation: introRoll 4.6s cubic-bezier(0.2, 0.65, 0.3, 1) both; }
+.art-svg .enter-l { --rot: -235deg; --dur: 2.2s; animation: introRollShort 2.2s cubic-bezier(0.2, 0.65, 0.3, 1) both; }
+.art-svg .r-leg { transform-origin: 50% 0%; }
+.art-svg .r-leg.r-walk.r-l1 { animation: introStep 1.1s ease-in-out infinite; }
+.art-svg .r-leg.r-walk.r-l2 { animation: introStep 1.1s ease-in-out infinite reverse; }
+.art-svg .r-body.r-walk { animation: introBob 0.55s ease-in-out infinite; }
+.art-svg .r-cane { transform-origin: 0% 0%; }
+.art-svg .r-cane.r-walk { animation: introSweep 1.1s ease-in-out infinite; }
+.art-svg .halo { animation: introGlow 4.5s ease-in-out infinite; transform-origin: 50% 50%; }
+.art-svg .drift { animation: introDrift 28s ease-in-out infinite alternate; }
+.art-svg .drift.slow { animation-duration: 44s; }
+.art-svg .wave { transform-origin: 50% 100%; animation: introWave 0.9s ease-in-out infinite alternate; }
+.art-svg .bubble, .art-svg .helper { animation: introBob 2.4s ease-in-out infinite; }
+.art-svg .lamp .glow { animation: introGlow 5s ease-in-out infinite; }
+
+/* 1. a day in Maya's life */
+.art-maya .friend, .art-maya .floor3, .art-maya .thought { opacity: 0; transition: opacity 0.7s ease, transform 0.7s ease; }
+.art-maya .thought { transform: translateY(10px); }
+.intro.r1 .art-maya .friend, .intro.r1 .art-maya .floor3 { opacity: 1; }
+.intro.r1 .art-maya .thought { opacity: 1; transform: none; transition-delay: 1.6s; }
+/* 2. the barriers */
+.art-barriers .itag { opacity: 0; transform: translateY(8px); transition: opacity 0.4s ease, transform 0.4s ease; }
+.art-barriers.found-door .t-door, .art-barriers.found-ledge .t-ledge, .art-barriers.found-ramp .t-ramp, .art-barriers.found-hall .t-hall { opacity: 1; transform: none; }
+.art-barriers .rosa-in { animation: introCreep 44s linear both; }
+.art-barriers .dimlamp, .art-social .dimlamp { opacity: 0.4; transition: opacity 0.8s ease; }
+.fixramps { opacity: 0; transform-origin: 50% 100%; transform: scaleY(0.2); transition: opacity 0.5s ease, transform 0.5s ease; }
+.doorleaf { transition: transform 0.6s ease, opacity 0.6s ease; }
+.dimrect { transition: opacity 1s ease; }
+.dimlight { transition: opacity 1s ease; }
+/* 3. what a barrier costs */
+.art-cost .panel { opacity: 0; transform: translateY(16px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.intro.r1 .art-cost .p1, .intro.r2 .art-cost .p2, .intro.r3 .art-cost .p3 { opacity: 1; transform: none; }
+.art-cost .pip.gone { transition: opacity 0.35s ease; transition-delay: calc(var(--i) * 0.14s + 0.7s); }
+.intro.r1 .art-cost .pip.gone { opacity: 0.18; }
+/* 4. what the CHEC is */
+.art-chec .clip { animation: introSlideIn 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.art-chec .tick { stroke-dasharray: 24; animation: introDraw 0.5s ease-out both; animation-delay: calc(var(--i) * 0.45s + 1s); }
+.art-chec .tape-strip { transform-origin: 0% 50%; transform: scaleX(0); transition: transform 1.8s cubic-bezier(0.3, 0.7, 0.3, 1) 0.3s; }
+.art-chec .tape-label, .art-chec .no-mark, .art-chec .flag { opacity: 0; transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.art-chec .no-mark { transform-origin: 50% 50%; transform: scale(0.3); }
+.art-chec .flag { transform: translateY(-26px); }
+.intro.r1 .art-chec .tape-strip { transform: scaleX(1); }
+.intro.r1 .art-chec .tape-label { opacity: 1; transition-delay: 2.1s; }
+.intro.r1 .art-chec .no-mark { opacity: 1; transform: none; transition-delay: 3s; }
+.intro.r2 .art-chec .flag { opacity: 1; transform: none; }
+/* 5. why measuring matters */
+.art-measure .chair { transform: translate(320px, var(--cy, 300px)); transition: transform 1.3s cubic-bezier(0.45, 0.05, 0.3, 1); }
+.art-measure .iverdict, .art-measure #hit { opacity: 0; transition: opacity 0.3s ease 1.2s; }
+.art-measure.blocked .iverdict, .art-measure.through .iverdict, .art-measure.blocked #hit { opacity: 1; }
+/* 6. change the building */
+.art-social .same, .art-social .fixtag { opacity: 0; transition: opacity 0.6s ease; }
+.intro.r1 .art-social .same { opacity: 1; }
+.intro[data-fixed="1"] .art-social .fixtag { opacity: 1; }
+.intro[data-fixed="1"] .art-social .fixramps { opacity: 1; transform: none; }
+.intro[data-fixed="1"] .art-social .doorleaf { opacity: 0; transform: translateX(-18px); }
+.intro[data-fixed="1"] .art-social .dimrect { opacity: 0; }
+.intro[data-fixed="1"] .art-social .dimlamp { opacity: 1; }
+.intro[data-fixed="1"] .art-social .dimlight { opacity: 0.28; }
+/* 7. what you'll do */
+.art-plan .card3, .art-plan .arrow { opacity: 0; transform: translateY(16px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.intro.r0 .art-plan .c1, .intro.r0 .art-plan .a1 { opacity: 1; transform: none; }
+.intro.r0 .art-plan .c2 { opacity: 1; transform: none; transition-delay: 0.7s; }
+.intro.r1 .art-plan .c3, .intro.r1 .art-plan .a2 { opacity: 1; transform: none; }
+
+@keyframes introPulse { 0% { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 0 0 3px rgba(255, 213, 74, 0.8); } 100% { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 0 0 20px rgba(255, 213, 74, 0); } }
+@keyframes introSpin { to { transform: rotate(360deg); } }
+@keyframes introSpinIn { from { transform: rotate(var(--rot, -360deg)); } }
+@keyframes introRoll { from { transform: translateX(-420px); } }
+@keyframes introRollShort { from { transform: translateX(-110px); } }
+@keyframes introNod { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(2deg); } }
+@keyframes introStep { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(20deg); } }
+@keyframes introSweep { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(14deg); } }
+@keyframes introBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+@keyframes introGlow { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.55; } }
+@keyframes introDrift { from { transform: translateX(-26px); } to { transform: translateX(26px); } }
+@keyframes introWave { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+@keyframes introCreep { from { transform: translateX(-70px); } to { transform: translateX(34px); } }
+@keyframes introSlideIn { from { transform: translateX(340px); opacity: 0; } }
+@keyframes introDraw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+
+/* Pause freezes the pictures. Reduced motion, or the computer's own setting, turns every animation off. */
+.intro.paused .art-svg * { animation-play-state: paused !important; }
+.intro.paused.settled .art-svg .roll-in, .intro.paused.settled .art-svg .enter-l, .intro.paused.settled .art-svg .m-wheel.m-in, .intro.paused.settled .art-svg .clip, .intro.paused.settled .art-svg .tick { animation-duration: 0.001s !important; animation-delay: 0s !important; animation-play-state: running !important; }
+.intro.still *, .intro.still *::before, .intro.still *::after,
+body.reduce-motion .intro *, body.reduce-motion .intro *::before, body.reduce-motion .intro *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .intro *, .intro *::before, .intro *::after { animation: none !important; transition: none !important; } }

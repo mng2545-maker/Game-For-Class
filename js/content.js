@@ -91,6 +91,118 @@
     },
   ];
 
+  // The CHEC 101 intro "video": a short animated, captioned story shown before the slides.
+  // Every line here comes from the CHEC 101 slides, the practice room or the visitor cards.
+  // Each scene has a title, a description of its picture, the caption lines (beats) that
+  // appear one after another, and optionally something for the player to do.
+  AI.INTRO = {
+    title: "Why the CHEC matters",
+    kicker: "CHEC 101 · Watch first",
+    transcriptLabel: "Read the whole story as text",
+    scenes: [
+      {
+        id: "maya",
+        title: "A day in Maya's life",
+        alt: "Maya, a young woman in a manual wheelchair, rolls along a sunny sidewalk toward a three-story building. A friend waves from a window on the third floor.",
+        beats: [
+          "Meet Maya. She's 24 and uses a manual wheelchair.",
+          "Today she's visiting a friend on the third floor. Will the building let her in?",
+        ],
+      },
+      {
+        id: "barriers",
+        title: "The barriers",
+        alt: "A side view of a hallway. Maya waits in her wheelchair in front of a narrow doorway with a small ledge at its foot. Next to it is a very steep ramp. Further along, Rosa, who has low vision, walks with a white cane through a dim hallway.",
+        beats: [
+          "Maya meets a 30-inch doorway, a 1-inch ledge and a steep ramp.",
+          "Rosa has low vision, and her hallway is dim.",
+          "Your turn: tap or press each barrier you can find.",
+        ],
+        activity: {
+          kind: "hotspots",
+          at: 2,
+          label: "Barriers found",
+          done: "That's all four. Each one is a No on the checklist, and each one is something a person could fix.",
+          items: [
+            { id: "door", label: "the narrow doorway", text: "CHEC-M #23: the doorway measures at least 32 inches wide. This one is 30." },
+            { id: "ledge", label: "the ledge at the door", text: "CHEC-M #16: the threshold is flat or no more than ¼ inch high. This ledge is 1 inch, and it stops wheelchair wheels." },
+            { id: "ramp", label: "the steep ramp", text: "CHEC-M #13: the slope of the ramp is no more than 1:12. This one is much steeper, too steep to push up." },
+            { id: "hall", label: "the dim hallway", text: "CHEC-LV #23: the lighting in a typical hallway is greater than 300 lux. This hallway is dim." },
+          ],
+        },
+      },
+      {
+        id: "cost",
+        title: "What a barrier costs",
+        alt: "A banner reads 19 million, over a row of people. Below it are three panels. Energy: a battery drains. Independence: Maya needs someone to help her. Belonging: Maya waits outside while friends laugh together inside.",
+        note: "The 19 million figure is from the CHEC training, which cites the American Community Survey (2011). See Sources.",
+        beats: [
+          "About 19 million people in the U.S. have a disability that affects how they move, see or hear.",
+          "Each barrier costs energy: a detour, a hard push.",
+          "It costs independence: waiting for help, or giving up.",
+          "And it leaves people out of work, shopping and time with friends.",
+        ],
+      },
+      {
+        id: "chec",
+        title: "What the CHEC is",
+        alt: "A tape measure stretches across a doorway and reads 30 inches. Beside it, a clipboard shows the checklist item: the doorway measures at least 32 inches wide. The Yes or No answer is circled No, and a red flag marks the barrier.",
+        beats: [
+          "The CHEC is a checklist built with people with disabilities.",
+          "Measure it, check it against the item, then decide: Yes or No.",
+          "Every No is a barrier someone can fix.",
+        ],
+      },
+      {
+        id: "measure",
+        title: "Why measuring matters",
+        alt: "A floor plan seen from above. A wall has a doorway in it. Maya's wheelchair, drawn from above with her hands on the wheels, rolls toward the gap. A slider changes how wide the doorway is. Below 32 inches the wheelchair stops at the frame. At 32 inches or more it rolls through.",
+        beats: [
+          "Numbers matter. The CHEC asks for doorways at least 32 inches wide.",
+          "Try it: change the width of the doorway.",
+        ],
+        activity: {
+          kind: "slider",
+          at: 1,
+          label: "Doorway width",
+          min: 28,
+          max: 40,
+          start: 30,
+          need: 32,
+          no: "Too narrow. Maya's hands and wheels hit the frame. CHEC-M #23 asks for at least 32 inches, so the answer is No.",
+          yes: "She rolls through. CHEC-M #23 asks for at least 32 inches, so the answer is Yes.",
+          done: "That's why the CHEC asks for numbers: two inches can decide whether Maya gets in.",
+        },
+      },
+      {
+        id: "social",
+        title: "Change the building, not the person",
+        alt: "The same hallway as before, with Maya and Rosa. Labels say Same Maya and Same Rosa. A button changes the building: offset hinges widen the doorway, small ramps cover the ledge, and brighter lights fill the hallway.",
+        beats: [
+          "Nothing about Maya or Rosa changed. Only the building.",
+          "That's the social model: barriers in the environment disable people.",
+          "Many fixes are cheap. Try some.",
+        ],
+        activity: {
+          kind: "fix",
+          at: 2,
+          label: "Fix the building",
+          on: "Offset hinges gain about 2 inches. Small ramps on both sides of the sill. Brighter lights. Same Maya, same Rosa. Accessibility is not necessarily expensive!",
+          off: "Back to the barriers. Nothing about Maya or Rosa is different, only the building.",
+        },
+      },
+      {
+        id: "plan",
+        title: "What you'll do",
+        alt: "Three cards in a row. One, Inspect: a clipboard and a tape measure. Two, Fix: a wrench and a price tag for the repair bill. Three, Walk through: Maya and Rosa walking together.",
+        beats: [
+          "You'll inspect places, measure what you find, and choose fixes.",
+          "Then you'll go through them as Maya and Rosa. First, a short lesson.",
+        ],
+      },
+    ],
+  };
+
   AI.TOOLS = {
     tape: { name: "Tape measure", does: "Width, height or distance" },
     force: { name: "Force gauge", does: "How hard a door is to open" },

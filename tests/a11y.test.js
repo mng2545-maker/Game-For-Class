@@ -24,6 +24,35 @@ const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
   await check("title");
   await act("settings"); await check("settings screen");
   await act("settingsBack");
+  // The CHEC 101 intro: every scene at its first and last caption, then after the things to do in it.
+  await act("intro");
+  await page.evaluate(() => AI.Intro.pause());
+  const nScenes = await page.evaluate(() => AI.Intro.state().scenes);
+  for (let i = 0; i < nScenes; i++) {
+    if (i) await act("introNext");
+    const id = await page.evaluate(() => AI.Intro.state().id);
+    await check(`intro scene ${i + 1} (${id}): first caption`);
+    await page.evaluate(() => AI.Intro.beat(99));
+    await check(`intro scene ${i + 1} (${id}): last caption`);
+    if (id === "barriers") {
+      for (const h of ["door", "ledge", "ramp", "hall"]) await page.click(`.intro [data-hot="${h}"]`);
+      await check("intro: all four barriers found");
+    } else if (id === "measure") {
+      await page.focus("#intro-width");
+      for (let k = 0; k < 4; k++) await page.keyboard.press("ArrowRight");
+      await check("intro: doorway widened so the wheelchair fits");
+    } else if (id === "social") {
+      await page.click(".intro .act-btn");
+      await check("intro: the building fixed");
+    }
+  }
+  await act("intro");
+  await check("intro: welcome-back banner for a returning player");
+  await page.evaluate(() => AI.Intro.pause());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await act("intro");
+  await check("intro: reduced motion (still pictures)");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await act("slides");
   const nSlides = await page.evaluate(() => AI.SLIDES.length);
   for (let i = 0; i < nSlides; i++) { await check("slide " + (i + 1)); if (i < nSlides - 1) await act("slideNext"); }
