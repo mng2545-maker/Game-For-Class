@@ -12,9 +12,9 @@
   // A manual wheelchair is about 26 inches wide; with hands on the rims
   // it needs about 31 inches, so a 30-inch door stops it and 32 inches fits.
   const MODES = {
-    walk: { label: "Walking", r: 0.25, eye: 1.62, speed: 3.7, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
-    chair: { label: "Wheelchair", r: 0.39, eye: 1.2, speed: 2.55, step: 0.0135, down: 0.0135, body: 1.35, maxSlope: 1 / 12 + 0.004 },
-    lowvision: { label: "Low vision", r: 0.25, eye: 1.58, speed: 2.75, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
+    walk: { label: "Walking", r: 0.25, eye: 1.62, speed: 4.2, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
+    chair: { label: "Wheelchair", r: 0.39, eye: 1.2, speed: 2.9, step: 0.0135, down: 0.0135, body: 1.35, maxSlope: 1 / 12 + 0.004 },
+    lowvision: { label: "Low vision", r: 0.25, eye: 1.58, speed: 3.1, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
   };
   AI.MODES = MODES;
 
@@ -1146,9 +1146,14 @@
     look(dx, dy) {
       const P = this.player;
       const ST = AI.settings || {};
-      const sens = 0.0022 * (ST.sensitivity || 1);
-      P.yaw -= dx * sens;
-      P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - dy * sens * (ST.invertY ? -1 : 1)));
+      // About 0.07 degrees per pixel at the default setting. A trackpad swipe or a
+      // mouse spike can report a huge jump in one event, so each event is capped,
+      // and up and down is a bit gentler than left and right so one swipe can't
+      // throw you at the ceiling.
+      const cap = (v) => Math.max(-70, Math.min(70, v));
+      const sens = 0.0012 * (ST.sensitivity || 1);
+      P.yaw -= cap(dx) * sens;
+      P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - cap(dy) * sens * 0.75 * (ST.invertY ? -1 : 1)));
     }
 
     click(ndc) {
