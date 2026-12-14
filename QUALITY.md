@@ -105,7 +105,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 53 | Automated tests anyone can run with `npm test` | Pass | `tests/` |
 | 54 | Runs from a double-click, offline, with nothing to install | Pass | Code: no build step, and the 3D library is included |
 | 55 | A README that explains how to play, the settings and the tests | Pass | `README.md` |
-| 56 | Tested in Chrome, Edge, Firefox and Safari on real computers | Partial | Test: `browsers` plays it in Firefox 162 and in WebKit 2.52 (the engine Safari uses), and every other test runs in Chromium (the engine of Chrome and Edge). All pass, with no script errors, and screenshots from Firefox and WebKit look the same as Chromium. The speed test has now run on a real Windows laptop in Edge 159 (Intel Iris Xe graphics) and passed. Not yet tried on a real Mac or iPad. The speed test names the browser and graphics chip, so one run on each covers the rest of this item. |
+| 56 | Tested in Chrome, Edge, Firefox and Safari on real computers | Partial | Test: `browsers` plays it in Firefox 162 and in WebKit 2.52 (the engine Safari uses), and every other test runs in Chromium (the engine of Chrome and Edge). All pass, with no script errors, and screenshots from Firefox and WebKit look the same as Chromium. The speed test has now run on a real Windows laptop in Edge 159 (Intel Iris Xe graphics) and passed. No real Mac or iPad is available to the person who owns this game, so Safari is covered only by the WebKit engine in `browsers`. This item stays Partial on purpose. If one turns up, one run of the speed test (which names the browser and graphics chip) covers the rest of it. |
 
 ## Notes on difficulty
 
@@ -150,5 +150,5 @@ I didn't find a published polish standard for the Sims 4, so it isn't mapped her
 
 ## What's left
 
-1. Run **Settings → Test this computer** in Safari on a Mac or iPad, then copy the result into this file (item 56). It takes about 20 seconds. The Windows run in Edge is done (item 15). Running it again on that laptop would show whether the one 116 ms frame is gone.
+1. If a Mac or iPad turns up, run **Settings → Test this computer** in Safari and copy the result into this file (item 56). It takes about 20 seconds. None is available right now, so this is left open. The Windows run in Edge is done (item 15). Running it again on that laptop would show whether the one 116 ms frame is gone.
 2. Click each source link once before presenting (item 52). They were found with a web search because the official sites couldn't be opened from the build computer.
