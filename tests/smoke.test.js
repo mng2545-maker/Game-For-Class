@@ -30,6 +30,39 @@ const { launch, openGame, suite } = require("./lib");
     T.check(`${loc}: loads in under 1.5 s`, r.loadMs < 1500, r.loadMs + " ms");
     T.check(`${loc}: both visitors, with and without fixes, and all 5 wrap-up screens`, r.screens && r.sources, r);
   }
+  // Nothing pops in: everything in a place is built while it loads. Walk to every spot and check that
+  // the set of drawn objects is exactly what it was at the start (nothing added, removed or shown late).
+  for (const loc of ["university", "zoo", "museum", "penthouse"]) {
+    const r = await page.evaluate((loc) => {
+      const E = AI.engine, D = AI.debug, L = AI.LOCATIONS[loc];
+      D.startP1(loc);
+      const skip = new Set([E.markers, E.measureGroup, E.beacons, E.hl].filter(Boolean));
+      const sig = () => {
+        const ids = [];
+        const walk = (o) => {
+          if (skip.has(o) || !o.visible) return;
+          if (o.isMesh || o.isSprite || o.isLine || o.isPoints) ids.push(o.uuid);
+          for (const c of o.children) walk(c);
+        };
+        walk(E.scene);
+        return ids;
+      };
+      const first = sig();
+      const firstSet = new Set(first);
+      const views = L.spots.map((s) => (s.goto ? [s.goto[0], s.goto[1], s.goto[2] || 0] : [s.pos[0], s.pos[2] + 2, 0]));
+      const changes = [];
+      for (const [x, z, yaw] of views) {
+        E.teleport(x, z, yaw);
+        E.simulate(0.3);
+        for (let i = 0; i < 4; i++) E.tick(1 / 60);
+        const now = sig(), nowSet = new Set(now);
+        const added = now.filter((id) => !firstSet.has(id)).length, gone = first.filter((id) => !nowSet.has(id)).length;
+        if (added || gone) changes.push({ x, z, added, gone });
+      }
+      return { objects: first.length, views: views.length, changes: changes.slice(0, 5) };
+    }, loc);
+    T.check(`${loc}: no objects appear or vanish after the place loads, at any of ${r.views} spots`, r.objects > 100 && r.changes.length === 0, r);
+  }
   // The sun's shadow follows you in whole texels along the light's own axes, so shadows don't crawl.
   const snap = await page.evaluate(() => {
     const E = AI.engine;

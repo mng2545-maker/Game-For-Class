@@ -108,13 +108,17 @@
         }
       }
       let cycle = 0;
-      W.tickers.push((dt) => {
-        cycle = (cycle + dt) % 50;
+      const showSignal = () => {
         const walk = cycle < 30;
         for (const h of heads) {
           h.walk.visible = walk;
           h.hand.visible = !walk;
         }
+      };
+      showSignal(); // so only one face is drawn from the very first frame
+      W.tickers.push((dt) => {
+        cycle = (cycle + dt) % 50;
+        showSignal();
       });
       if (aps) {
         // On Rosa's visit the crosswalk spot already tells her about the new signal.
