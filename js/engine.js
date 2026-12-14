@@ -1146,11 +1146,11 @@
     look(dx, dy) {
       const P = this.player;
       const ST = AI.settings || {};
-      // About 0.07 degrees per pixel at the default setting. A trackpad swipe or a
-      // mouse spike can report a huge jump in one event, so each event is capped,
-      // and up and down is a bit gentler than left and right so one swipe can't
-      // throw you at the ceiling.
-      const cap = (v) => Math.max(-70, Math.min(70, v));
+      // About 0.07 degrees per pixel at the default setting. Up and down is a bit
+      // gentler than left and right, so one swipe can't throw you at the ceiling.
+      // Only a glitch (one event reporting a jump of more than 400 pixels, which a
+      // real hand can't make) is ignored; fast turns on a slow computer still count.
+      const cap = (v) => (Math.abs(v) > 400 ? 0 : v);
       const sens = 0.0012 * (ST.sensitivity || 1);
       P.yaw -= cap(dx) * sens;
       P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - cap(dy) * sens * 0.75 * (ST.invertY ? -1 : 1)));
