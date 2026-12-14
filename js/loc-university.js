@@ -108,6 +108,7 @@
       // the car is waiting here
       car.call[f] = 1;
       if (car.mode === "closing") car.mode = "idle";
+      if (AI.audio) AI.audio.chime(FLOOR_NAME[f]); // the car is here: the tone tells you which one
       say("The elevator is here. Doors opening.");
       return openForCall(f);
     }
@@ -528,7 +529,7 @@
     W.box(x + 0.74, 0.93, z + 0.1, x + 0.96, 1.27, z + 0.116, "metal", { solid: false });
     const hallPanel = livePanel(W, 0.2, 0.3, 800, x + 0.85, 1.1, z + 0.1175, 0, drawHallPanel);
     pk([x + 0.8, 1.065, z + 0.08, x + 0.94, 1.185, z + 0.5], {
-      type: "button", prompt: "Click to call the elevator", bias: 0.6,
+      type: "button", prompt: "Click to call the elevator",
       act: (api) => pressCall(api, floor),
     });
     const hallDisplay = livePanel(W, 0.34, 0.15, 750, x, 2.44, z + 0.105, 0, drawDisplay);
