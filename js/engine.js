@@ -12,9 +12,9 @@
   // A manual wheelchair is about 26 inches wide; with hands on the rims
   // it needs about 31 inches, so a 30-inch door stops it and 32 inches fits.
   const MODES = {
-    walk: { label: "Walking", r: 0.25, eye: 1.62, speed: 3.0, step: 0.22, down: 99, body: 1.75 },
-    chair: { label: "Wheelchair", r: 0.39, eye: 1.2, speed: 2.1, step: 0.0135, down: 0.0135, body: 1.35, maxSlope: 1 / 12 + 0.004 },
-    lowvision: { label: "Low vision", r: 0.25, eye: 1.58, speed: 2.2, step: 0.22, down: 99, body: 1.75 },
+    walk: { label: "Walking", r: 0.25, eye: 1.62, speed: 4.2, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
+    chair: { label: "Wheelchair", r: 0.39, eye: 1.2, speed: 2.9, step: 0.0135, down: 0.0135, body: 1.35, maxSlope: 1 / 12 + 0.004 },
+    lowvision: { label: "Low vision", r: 0.25, eye: 1.58, speed: 3.1, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
   };
   AI.MODES = MODES;
 
@@ -409,6 +409,18 @@
       return { y: best, s: bestS };
     }
 
+    // The lowest thing above the player's head: a ceiling, a door frame, a shelf.
+    headroom(P, M) {
+      let top = Infinity;
+      const r = M.r;
+      this.world.near(P.x - r, P.z - r, P.x + r, P.z + r, nearList);
+      for (const s of nearList) {
+        if (!s.on || P.x + r < s.x0 || P.x - r > s.x1 || P.z + r < s.z0 || P.z - r > s.z1) continue;
+        if (s.y0 > P.y + M.body * 0.6 && s.y0 < top) top = s.y0;
+      }
+      return top;
+    }
+
     // Is solid s too tall to get over at contact point (cx, cz)?
     // On a ramp, the floor ahead keeps rising, so compare with the ramp's height there.
     blocks(s, P, M, cx, cz, gs) {
@@ -529,7 +541,7 @@
       }
       const mag = Math.min(1, Math.hypot(f, s));
       const len = (Math.hypot(f, s) || 1) / mag || 1;
-      let speed = M.speed * (on("run") ? 1.6 : 1);
+      let speed = M.speed * (on("run") ? 1.6 : 1) * ((AI.settings && AI.settings.moveSpeed) || 1);
       // surface under you
       const under = this.groundAt(P.x, P.z, P.y + 0.05);
       if (P.mode === "chair" && under.s && under.s.kind === "gravel") {
@@ -560,11 +572,33 @@
       const total = Math.hypot(P.vx * dt, P.vz * dt);
       const n = Math.max(1, Math.ceil(total / (M.r * 0.5)));
       for (let i = 0; i < n; i++) this.substep(P, M, (P.vx * dt) / n, (P.vz * dt) / n);
-      // vertical
+      // vertical (vy is how fast you're falling; a jump makes it negative for a moment)
       const g = this.groundAt(P.x, P.z, P.y + M.step);
-      if (g.y < P.y - 0.001) {
+      if (this.wantJump) {
+        this.wantJump = false;
+        if (!M.jump) this.say("nojump", "You can't jump in a wheelchair. Bumps, steps and gaps that a walker hops over can stop you.", 8);
+        else if (P.vy === 0 && P.y - g.y < 0.02) {
+          P.vy = -M.jump;
+          if (AI.audio && AI.audio.step) AI.audio.step(this.surface || "hard");
+        }
+      }
+      if (P.vy < 0 || g.y < P.y - 0.001) {
         P.vy += 9.8 * dt;
-        P.y = Math.max(g.y, P.y - P.vy * dt);
+        let ny = P.y - P.vy * dt;
+        if (P.vy < 0) {
+          // don't jump through a ceiling or a door frame
+          const top = this.headroom(P, M);
+          if (ny + M.body > top) {
+            ny = Math.max(P.y, top - M.body);
+            P.vy = 0;
+          }
+        }
+        if (ny <= g.y) {
+          if (P.vy > 2.5 && AI.audio && AI.audio.step) AI.audio.step(this.surface || "hard"); // landing
+          ny = g.y;
+          P.vy = 0;
+        }
+        P.y = ny;
       } else {
         P.y = g.y;
         P.vy = 0;
@@ -791,10 +825,12 @@
       }
     }
 
+    // The goal's position is always kept (the describe key reads it out), but the glowing
+    // column is only drawn when guide arrows are on: in the practice room.
     setBeacon(pos) {
       this.beacons.clear();
       this.beaconPos = pos || null;
-      if (!pos) return;
+      if (!pos || !this.guides) return;
       const g = new THREE.CylinderGeometry(0.35, 0.35, 6, 24, 1, true);
       const m = new THREE.MeshBasicMaterial({ color: "#ffd54a", transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, fog: false });
       const c = new THREE.Mesh(g, m);
@@ -915,6 +951,7 @@
         if (hit(B.modePrev)) this.emit("pad", "lb");
         if (hit(B.modeNext)) this.emit("pad", "rb");
         if (hit(B.describe)) this.emit("pad", "describe");
+        if (B.jump != null && hit(B.jump)) this.wantJump = true;
       }
       // menu navigation: d-pad or left stick, with key-repeat
       const up = now[12] || (ax[1] || 0) < -0.6, down = now[13] || (ax[1] || 0) > 0.6;
@@ -972,13 +1009,18 @@
           const moveKeys = ["forward", "back", "left", "right", "turnLeft", "turnRight", "lookUp", "lookDown"].map((a) => B[a]);
           if (!/^Arrow/.test(e.code) && !moveKeys.includes(e.code)) return;
         }
+        const B = (AI.settings && AI.settings.keys) || {};
         if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
         this.keys[e.code] = true;
         this.emit("key", e);
-        // Space or Enter does what a click does, so the game works without a mouse.
-        if ((e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter") && !e.repeat) {
+        // The "use" key (E) or Enter does what a click does, so the game works without a mouse.
+        if ((e.code === B.use || e.code === "Enter" || e.code === "NumpadEnter") && !e.repeat) {
           e.preventDefault();
           this.click();
+        }
+        if (e.code === B.jump && !e.repeat) {
+          e.preventDefault();
+          this.wantJump = true;
         }
       });
       document.addEventListener("keyup", (e) => (this.keys[e.code] = false));

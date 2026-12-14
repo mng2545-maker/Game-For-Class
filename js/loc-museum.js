@@ -1,7 +1,6 @@
 "use strict";
 /*
-  Saint Louis Art Museum, Forest Park, St. Louis.
-  The museum is real. This layout and every barrier in it are made up for the game.
+  Hillcrest Art Museum. The name, layout and every barrier in it are made up for the game.
 */
 (function () {
   const AI = window.AI;
@@ -58,12 +57,12 @@
   // ------------------------------------------------------------------ the place
   AI.LOCATIONS.museum = {
     id: "museum",
-    name: "Saint Louis Art Museum",
-    where: "Art museum · Forest Park, St. Louis, Missouri",
+    name: "Hillcrest Art Museum",
+    where: "Art museum in a city park",
     blurb: "A grand old museum on a hill: a crosswalk, front steps, a marble hall, a painting gallery and a restroom.",
     lists: "CHEC-M and CHEC-LV",
     owner: "the museum",
-    brief: "You're inspecting an art museum: the crosswalk out front, the grand front steps, the side entrance, the marble Sculpture Hall, the information desk, a gallery hallway, a painting gallery and a restroom. The museum is real, but this layout and its barriers are made up for the game.",
+    brief: "You're inspecting an art museum: the crosswalk out front, the grand front steps, the side entrance, the marble Sculpture Hall, the information desk, a gallery hallway, a painting gallery and a restroom. The museum, its layout and its barriers are made up for the game.",
     attract: { cx: 0, cz: -4, r: 32, lx: 0, lz: -14, h: 5.5, a0: PI / 2, span: 0.55 },
     start: {
       inspector: { x: 3.2, z: 19.4, yaw: 0.08 },
@@ -75,7 +74,7 @@
       W.defaultArea = { hemi: 1.0, exposure: 1.0, sun: 1, lux: 15000 };
       const aps = fixes.msCross === "aps";
 
-      // ---- ground, Fine Arts Drive and its sidewalks
+      // ---- ground, Gallery Drive and its sidewalks
       W.floor(-120, -120, 120, 18, 0, "grass", { thick: 0.5 });
       W.floor(-120, 35, 120, 90, 0, "grass", { thick: 0.5 });
       W.floor(-120, 22, 120, 32, -0.15, "asphalt");
@@ -129,8 +128,8 @@
       });
       if (aps) {
         // On Rosa's visit the crosswalk spot already tells her about the new signal.
-        W.zone(-2.4, 32, 2.4, 34.6, "apsFar", { act: (api) => { if (AI.audio) AI.audio.chirp([1.6, 33.3]); if (!(api.phase === "p2" && api.visitor === "rosa")) api.toast("The button chirps. A voice says: \"Walk sign is on to cross Fine Arts Drive.\"", "info", 4500); } });
-        W.zone(-2.4, 19.4, 2.4, 22, "apsNear", { act: (api) => { if (AI.audio) AI.audio.chirp([1.6, 20.7]); if (!(api.phase === "p2" && api.visitor === "rosa")) api.toast("The button chirps. A voice says: \"Walk sign is on to cross Fine Arts Drive.\"", "info", 4500); } });
+        W.zone(-2.4, 32, 2.4, 34.6, "apsFar", { act: (api) => { if (AI.audio) AI.audio.chirp([1.6, 33.3]); if (!(api.phase === "p2" && api.visitor === "rosa")) api.toast("The button chirps. A voice says: \"Walk sign is on to cross Gallery Drive.\"", "info", 4500); } });
+        W.zone(-2.4, 19.4, 2.4, 22, "apsNear", { act: (api) => { if (AI.audio) AI.audio.chirp([1.6, 20.7]); if (!(api.phase === "p2" && api.visitor === "rosa")) api.toast("The button chirps. A voice says: \"Walk sign is on to cross Gallery Drive.\"", "info", 4500); } });
       }
 
       // ---- the plaza on top of the hill
@@ -140,7 +139,7 @@
       knot.translate(-13, 2.75, 6);
       W.addGeom(knot, AI.mat("#7a5a32", { metal: 0.85, rough: 0.35 }), { worldUV: false });
       W.box(9.5, 0.01, 11.6, 16.5, 1.0, 12.4, "limestone");
-      W.sign(13, 0.52, 12.42, 6.6, 0.8, 0, { bg: "#ece4d4", fg: "#2a2622", lines: [{ text: "SAINT LOUIS ART MUSEUM", size: 0.42, bold: true }] }, { backing: false });
+      W.sign(13, 0.52, 12.42, 6.6, 0.8, 0, { bg: "#ece4d4", fg: "#2a2622", lines: [{ text: "HILLCREST ART MUSEUM", size: 0.42, bold: true }] }, { backing: false });
       for (const [x, z] of [[-30, 12], [-24, 4], [-30, -2], [26, 12], [30, 4], [29, -4], [-36, 6], [33, 14]]) W.tree(x, z, 1.3, 0.01);
       W.bench(-6, 10, 0, 0.01);
       W.bench(6, 10, 0, 0.01);
@@ -363,7 +362,7 @@
         pos: [1.9, 3.2, 21.65],
         hit: [1.6, 0.8, 21.3, 2.2, 2.9, 22.0],
         goto: [0.2, 19.0, -2.56, 0.12],
-        see: "The crosswalk across Fine Arts Drive has a walk signal and a push button.",
+        see: "The crosswalk across Gallery Drive has a walk signal and a push button.",
         tool: "timer",
         reading: "30 seconds, silent",
         readingText: "The walk signal lasts 30 seconds, plenty of time for two lanes. But it makes no sound at all: no beeps, no voice, and the button doesn't vibrate.",
@@ -708,7 +707,7 @@
     // ---------------------------------------------------------------- visitors
     visitors: {
       maya: {
-        intro: "A friend is waiting for you in the museum's painting gallery. Your ride just dropped you off on Fine Arts Drive.",
+        intro: "A friend is waiting for you in the museum's painting gallery. Your ride just dropped you off on Gallery Drive.",
         goal: "Get inside, pick up a map, meet your friend in the painting gallery, then use the restroom.",
         opening: "Your ride pulls away. The museum is across the plaza, up on the hill.",
         objectives: [
@@ -724,9 +723,9 @@
       rosa: {
         intro: "You're going to the museum to see a landscape painting you read about. You'll pick up a large-print guide inside.",
         goal: "Cross the street, go in the front entrance, get a guide, then find the painting and read its label.",
-        opening: "You're on the far side of Fine Arts Drive. The museum is across the street and up the hill.",
+        opening: "You're on the far side of Gallery Drive. The museum is across the street and up the hill.",
         objectives: [
-          { id: "cross", text: "Cross Fine Arts Drive", zone: [-6, 18, 6, 21.2], at: [0, 20] },
+          { id: "cross", text: "Cross Gallery Drive", zone: [-6, 18, 6, 21.2], at: [0, 20] },
           { id: "enter", text: "Go up the front steps and inside", zone: [-3, -12, 3, -9], y: F, at: [0, -10, F] },
           { id: "desk", text: "Pick up a large-print guide at the information desk", zone: [-2.2, -13.9, 2.2, -12.6], y: F, at: [0, -13.2, F] },
           { id: "painting", text: "Find the big landscape painting and read its label", zone: [-33.5, -18.6, -31.2, -14.6], y: F, at: [-32.3, -16, F] },

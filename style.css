@@ -106,7 +106,14 @@ textarea { width: 100%; min-height: 6em; font: inherit; padding: 0.6rem; border-
 .hud-box { position: fixed; background: rgba(12, 14, 18, 0.84); border: 2px solid rgba(255, 255, 255, 0.18); border-radius: 12px; padding: 0.55rem 0.9rem; font-size: 0.85rem; pointer-events: none; }
 #hud-info { top: 14px; left: 14px; max-width: 400px; }
 #hud-info .loc { font-weight: 700; font-size: 1rem; }
-#hud-info .money { font-size: 1.2rem; font-weight: 700; color: var(--yellow); }
+#hud-info .money { position: relative; font-size: 1rem; font-weight: 600; color: var(--yellow); }
+#hud-info .money strong { display: inline-block; font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+#hud-info .money.bump strong { animation: billbump 0.5s ease-out; }
+.bill-pop { position: absolute; left: 100%; top: 0; margin-left: 0.5rem; white-space: nowrap; font-weight: 800; animation: billpop 1.5s ease-out forwards; }
+.bill-pop.up { color: #ffb36b; }
+.bill-pop.down { color: #8fe3a4; }
+@keyframes billbump { 0% { transform: scale(1); } 30% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes billpop { 0% { opacity: 0; transform: translateY(6px); } 15% { opacity: 1; transform: translateY(0); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
 #hud-mode { top: 14px; right: 14px; text-align: right; }
 #hud-mode .chips { display: flex; gap: 0.35rem; justify-content: flex-end; flex-wrap: wrap; }
 #hud-mode .chip { padding: 0.15rem 0.55rem; border-radius: 8px; border: 2px solid rgba(255, 255, 255, 0.3); }

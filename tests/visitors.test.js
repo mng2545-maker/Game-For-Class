@@ -3,7 +3,7 @@
 //   node visitors.test.js                 -> every place, both visitors, with no fixes and with fixes
 //   node visitors.test.js zoo maya all    -> one run
 const { launch, openGame, suite, sleep } = require("./lib");
-const DX = 300, UX = 420; // University Square: 3rd floor and apartment are built off to the side
+const DX = 300, UX = 420; // Maple Court Apartments: 3rd floor and apartment are built off to the side
 
 const ROUTES = {
   university: {
@@ -21,7 +21,7 @@ const ROUTES = {
   },
 };
 const ALL_FIXES = {
-  // the cheapest working fix for each barrier ($3,175 here, inside the $5,000 budget)
+  // the cheapest working fix for each barrier ($3,175 here)
   university: { curb: "movebox", sidewalk: "patch", heavydoor: "closer", glassdoor: "decal", table: "movetable", elevdoors: "timer", rearexit: "bevel", lighting: "led", cabinet: "planter", signs: "newsigns", bathdoor: "hinges", grabbars: "bars" },
   zoo: { zoosign: "newsign", zoopole: "band", zooslope: "path", zoostairs: "strips", zoodark: "lights", zoogravel: "stabilize", zoograb: "bar" },
   museum: { msCross: "aps", msStepsSign: "sign", msRails: "extend", msGlare: "shades", msDesk: "shelf", msHall: "light", msCase: "move", msLabels: "reprint", msRrDoor: "closer" },

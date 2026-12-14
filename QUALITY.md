@@ -9,7 +9,7 @@ Each item says how it was checked:
 
 Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outside review, but every item marked Test can be checked again by anyone: run `npm test` in `tests/`.
 
-**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 284 checks in 8 suites, all passing (smoke 13, physics 37, systems 79, accessibility 35, practice 11, performance 63, other browsers 34, visitors 12).
+**Latest result: 98%** (54 pass, 2 partial, 0 not yet, out of 56). Automated tests: 296 checks in 8 suites, all passing (smoke 13, physics 37, systems 87, accessibility 35, practice 15, visitors 12 on this version; performance 63 and other browsers 34 on the version before the new controls).
 
 ## 1. Stability
 
@@ -23,7 +23,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 6 | No memory growth from loading places again and again | Pass | Test: `smoke` (GPU geometry and texture counts stay the same) |
 | 7 | You can't get stuck: falling out of the world puts you back, and the pause menu has "Stuck? Go back to the start point" | Pass | Test: `physics`, `systems` |
 | 8 | No dead ends: every visit plays through to its end | Pass | Test: `visitors`, 12 runs |
-| 9 | Every room you need can be reached | Pass | Test: `visitors`. This found a sofa blocking the bedroom door at University Square, which is now fixed. |
+| 9 | Every room you need can be reached | Pass | Test: `visitors`. This found a sofa blocking the bedroom door at Maple Court, which is now fixed. |
 
 ## 2. Performance
 
@@ -57,7 +57,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 25 | Restart and Quit ask before throwing away progress | Pass | Test: `systems` |
 | 26 | Esc (or B) always goes back one step | Pass | Test: `systems` |
 | 27 | Switching tabs pauses the game and its sound | Pass | Test: `systems` |
-| 28 | Goal compass: points to your next goal, or to the nearest spot you haven't inspected | Pass | Test: `systems` |
+| 28 | Guide arrows teach the controls: the practice room has a goal compass and a glowing target. Real inspections leave them out, so you find your own way, and the describe key still says where things are | Pass | Tests: `practice`, `systems` |
 | 29 | Things you can use are outlined when you point at them, with a prompt that says what clicking does | Pass | Test: `systems` |
 | 30 | The heads-up display never overlaps itself, at 900 to 1280 pixels wide and at every text size | Pass | Test: `systems` checks three sizes |
 | 31 | Messages stay up long enough to read (longer messages stay longer) | Pass | Code |
@@ -87,7 +87,7 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 | 45 | Menus and messages work with a screen reader | Pass | Code and `a11y`: plain HTML, labeled controls, messages announced |
 | 46 | The 3D world itself is described for screen reader users | Pass | Test: `systems`. Press T (or D-pad up) to hear your goal, what's in front of you, and the doors, buttons and spots you can see, with how far and which way. Things behind walls are left out. Every spot is also described in words when you inspect it. |
 | 47 | Nothing needs fast reactions or exact timing | Pass | Code: there are no timed button presses. When the elevator doors close too fast, that's a story choice, not a reflex test. |
-| 48 | Help getting around: "Go there" in the checklist, the compass, and the Stuck? option | Pass | Test: `systems` |
+| 48 | Help getting around: "Go there" in the checklist, the describe key, and the Stuck? option | Pass | Test: `systems` |
 
 ## 7. Content
 
@@ -109,8 +109,8 @@ Scoring: Pass = 1, Partial = ½, Not yet = 0. This is my own check, not an outsi
 
 ## Notes on difficulty
 
-- At University Square, neither visitor can reach her goal if you fix nothing. Each would need 12 energy and only has 10. This is on purpose. The cheapest fixes that work cost $3,175, well inside the $5,000 budget, and with them both visitors make it on their own.
-- At the zoo and the museum, every working fix together costs more than $5,000, so you have to choose who to help first. The wrap-up points this out.
+- At Maple Court, neither visitor can reach her goal if you fix nothing. Each would need 12 energy and only has 10. This is on purpose. The cheapest fixes that work cost $3,175, and with them both visitors make it on their own.
+- There is no spending limit. A running repair bill shows what each fix costs, and the wrap-up compares your bill with the cheapest set of fixes that still works.
 
 ## Measured performance
 
@@ -118,13 +118,13 @@ From a full `perf` run on December 13, 2026, walking and looking all the way aro
 
 | Place | Quality | Logic ms (typical / slowest 1 in 20) | Submit ms (typical / slowest 1 in 20) | Slowest frame ms | JavaScript ms a frame | Garbage collection | Draw calls | Triangles | Textures MB | Shaders |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| University Square | Low | 0.3 / 1.0 | 1.6 / 4.8 | 12.8 | 2.44 | 0.3% | 282 | 40,760 | 33.4 | 22 |
+| Maple Court | Low | 0.3 / 1.0 | 1.6 / 4.8 | 12.8 | 2.44 | 0.3% | 282 | 40,760 | 33.4 | 22 |
 | Zoo | Low | 0.2 / 0.7 | 1.3 / 2.9 | 7.4 | 1.94 | 0.3% | 177 | 60,772 | 43.4 | 22 |
 | Art Museum | Low | 0.2 / 0.7 | 1.4 / 4.9 | 8.6 | 1.94 | 0.3% | 196 | 35,706 | 45.7 | 24 |
-| University Square | Medium | 0.3 / 0.7 | 2.0 / 5.7 | 20.7 | 2.83 | 0.3% | 282 | 40,760 | 33.4 | 34 |
+| Maple Court | Medium | 0.3 / 0.7 | 2.0 / 5.7 | 20.7 | 2.83 | 0.3% | 282 | 40,760 | 33.4 | 34 |
 | Zoo | Medium | 0.2 / 0.6 | 1.9 / 4.7 | 8.8 | 2.52 | 0.2% | 177 | 60,772 | 43.4 | 34 |
 | Art Museum | Medium | 0.3 / 1.1 | 2.0 / 5.0 | 12.2 | 2.44 | 0.2% | 196 | 35,706 | 45.7 | 36 |
-| University Square | High | 0.2 / 1.1 | 1.8 / 5.3 | 12.8 | 2.61 | 0.2% | 282 | 40,760 | 45.4 | 37 |
+| Maple Court | High | 0.2 / 1.1 | 1.8 / 5.3 | 12.8 | 2.61 | 0.2% | 282 | 40,760 | 45.4 | 37 |
 | Zoo | High | 0.2 / 1.6 | 1.5 / 3.9 | 8.7 | 2.00 | 0.2% | 177 | 60,772 | 55.4 | 37 |
 | Art Museum | High | 0.3 / 0.6 | 1.9 / 5.6 | 13.4 | 2.61 | 0.2% | 196 | 35,706 | 57.7 | 39 |
 

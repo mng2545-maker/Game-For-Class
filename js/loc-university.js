@@ -1,6 +1,6 @@
 "use strict";
 /*
-  University Square Apartments, St. Louis.
+  Maple Court Apartments (a made-up name).
   Barriers marked audit: true come from my real accessibility audit.
   The layout and the other barriers are made up for the game.
 */
@@ -133,8 +133,8 @@
   // ------------------------------------------------------------------ the place
   AI.LOCATIONS.university = {
     id: "university",
-    name: "University Square Apartments",
-    where: "Apartment building · St. Louis, Missouri",
+    name: "Maple Court Apartments",
+    where: "Apartment building",
     blurb: "An apartment building I audited for class. Several barriers here come from my real audit.",
     lists: "CHEC-M and CHEC-LV",
     owner: "the landlord",
@@ -298,7 +298,7 @@
         }
       // canopy and building sign
       W.box(-4.6, 3.05, -6, 4.6, 3.25, -3.6, "#2f3338", { solid: false });
-      W.sign(0, 3.15, -3.58, 6, 0.24, 0, { bg: "#2f3338", fg: "#f2ede4", lines: [{ text: "UNIVERSITY SQUARE", size: 0.62, bold: true }] }, { backing: false });
+      W.sign(0, 3.15, -3.58, 6, 0.24, 0, { bg: "#2f3338", fg: "#f2ede4", lines: [{ text: "MAPLE COURT", size: 0.62, bold: true }] }, { backing: false });
       for (const x of [-4.4, 4.4]) W.cyl(x, 0, -3.8, 0.06, 3.05, "#2f3338", { seg: 10 });
       W.fixture(-2, 3.04, -4.8, { type: "can", intensity: 0, glowI: 0.8, light: false });
       W.fixture(2, 3.04, -4.8, { type: "can", intensity: 0, glowI: 0.8, light: false });
@@ -966,7 +966,7 @@
     // ---------------------------------------------------------------- visitors
     visitors: {
       maya: {
-        intro: "Your friend lives on the 3rd floor of University Square Apartments and invited you to dinner. You just parked in the accessible space.",
+        intro: "Your friend lives on the 3rd floor of Maple Court Apartments and invited you to dinner. You just parked in the accessible space.",
         goal: "Get to your friend's apartment (3D) and use the bathroom before dinner.",
         opening: "You get out of your car in the accessible space. The building's front door is around the corner, past the driveway.",
         objectives: [

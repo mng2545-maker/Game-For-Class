@@ -34,7 +34,7 @@ const PI = Math.PI;
   await t("practice: walking fits through 30-inch door", ["practice", "walk", -2.5, -3.5, 0, 2500], (p) => p.z < -7);
   await t("practice: chair climbs 1:12 ramp", ["practice", "chair", 5.9, 5.3, 0, 4500], (p) => p.y > 0.25);
   await t("practice: chair can't climb 1:8 ramp", ["practice", "chair", 4.25, 4.0, 0, 4000], (p) => p.y < 0.1);
-  // University Square
+  // Maple Court Apartments
   await t("university: chair blocked by sidewalk heave", ["university", "chair", -15, 12.5, -PI / 2, 4000], (p) => p.x < -11.2);
   await t("university: walking steps over heave", ["university", "walk", -15, 12.5, -PI / 2, 3000], (p) => p.x > -9);
   await t("university: chair blocked by news box on curb ramp", ["university", "chair", -24, 12.5, -PI / 2, 3500], (p) => p.x < -21.3);
@@ -46,7 +46,7 @@ const PI = Math.PI;
   await t("university fix: table moved", ["university", "chair", 3.1, -16.5, 0, 3500, { table: "movetable" }], (p) => p.z < -20);
   await t("university fix: offset hinges", ["university", "chair", 425.8, -2.0, 0, 3500, { bathdoor: "hinges" }], (p) => p.z < -4.6);
   await t("university fix: sill beveled", ["university", "chair", -4, -29.5, 0, 4500, { rearexit: "bevel" }], (p) => p.z < -32.6);
-  // Saint Louis Zoo
+  // Riverbend Zoo
   await t("zoo: chair up the curb ramp", ["zoo", "chair", 0, 23, 0, 4000], (p) => p.z < 16.5);
   await t("zoo: chair can't climb steep hill", ["zoo", "chair", 0, -13, 0, 5000], (p) => p.z > -17.5 && p.y < 0.2);
   await t("zoo: walking climbs steep hill", ["zoo", "walk", 0, -13, 0, 5000], (p) => p.y > 0.9);
@@ -57,7 +57,7 @@ const PI = Math.PI;
   await t("zoo: chair through the underpass", ["zoo", "chair", -8, -35, PI / 2, 5000], (p) => p.x < -17);
   await t("zoo: chair into family restroom", ["zoo", "chair", -24.9, -35, PI / 2, 3000], (p) => p.x < -27);
   await t("zoo: locked men's room door blocks", ["zoo", "walk", -24.9, -38.5, PI / 2, 2500], (p) => p.x > -26.3);
-  // Saint Louis Art Museum
+  // Hillcrest Art Museum
   await t("museum: chair crosses the street", ["museum", "chair", 0, 34.6, 0, 9000], (p) => p.z < 18.5);
   await t("museum: chair blocked by front stairs", ["museum", "chair", 0, -1, 0, 3000], (p) => p.z > -4.2 && p.y < 0.1);
   await t("museum: walking climbs front stairs", ["museum", "walk", 0.5, -1, 0, 5000], (p) => p.y > 0.85 && p.z < -8.6);

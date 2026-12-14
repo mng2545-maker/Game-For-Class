@@ -1,7 +1,6 @@
 "use strict";
 /*
-  Saint Louis Zoo, Forest Park, St. Louis.
-  The zoo is real. This layout and every barrier in it are made up for the game.
+  Riverbend Zoo. The name, layout and every barrier in it are made up for the game.
 */
 (function () {
   const AI = window.AI;
@@ -70,12 +69,12 @@
   // ------------------------------------------------------------------ the place
   AI.LOCATIONS.zoo = {
     id: "zoo",
-    name: "Saint Louis Zoo",
-    where: "Zoo · Forest Park, St. Louis, Missouri",
+    name: "Riverbend Zoo",
+    where: "Zoo in a city park",
     blurb: "A big outdoor zoo in a city park: a hill, a sea lion overlook, an underpass and a family restroom.",
     lists: "CHEC-M and CHEC-LV",
     owner: "the zoo",
-    brief: "You're inspecting a zoo: the curb at the entrance, the map, the main path up the hill, the sea lion overlook, an underpass and the family restroom. Outdoor places need checking too, not just buildings. The zoo is real, but this layout and its barriers are made up for the game.",
+    brief: "You're inspecting a zoo: the curb at the entrance, the map, the main path up the hill, the sea lion overlook, an underpass and the family restroom. Outdoor places need checking too, not just buildings. The zoo, its layout and its barriers are made up for the game.",
     attract: { cx: 0, cz: -12, r: 30, lx: 2, lz: -22, h: 6, a0: PI / 2, span: 0.6 },
     start: {
       inspector: { x: 0, z: 18.6, yaw: 0 },
@@ -137,7 +136,7 @@
       W.box(4.5, 0.01, 7.3, 7.2, 5.0, 8.7, "limestone");
       W.box(-7.4, 4.1, 7.2, 7.4, 5.5, 8.8, "limestone");
       W.box(-7.6, 5.5, 7.1, 7.6, 5.7, 8.9, "#8e8576", { solid: false });
-      W.sign(0, 4.8, 8.82, 8.4, 0.95, 0, { bg: "#1f3d2d", fg: "#f4efe2", lines: [{ text: "SAINT LOUIS ZOO", size: 0.56, bold: true }] }, { depth: 0.03 });
+      W.sign(0, 4.8, 8.82, 8.4, 0.95, 0, { bg: "#1f3d2d", fg: "#f4efe2", lines: [{ text: "RIVERBEND ZOO", size: 0.56, bold: true }] }, { depth: 0.03 });
       W.sign(0, 4.8, 7.18, 6.0, 0.7, PI, { bg: "#1f3d2d", fg: "#f4efe2", lines: [{ text: "Thanks for visiting!", size: 0.5 }] }, { depth: 0.03 });
       for (const x of [-5.85, 5.85]) W.sign(x, 2.6, 8.72, 1.6, 0.6, 0, { bg: "#f4efe2", fg: "#1f3d2d", border: "#1f3d2d", lines: [{ text: "Free admission", size: 0.36, bold: true }] });
       fence(W, "x", 8, -22, -7.2);
@@ -699,7 +698,7 @@
     },
 
     law: {
-      prompt: "The zoo is in Forest Park, a city park, and it is supported by local taxes. Does a zoo count as a government service or as a business open to the public? Would that change which part of the ADA applies to its paths, signs and restrooms?",
+      prompt: "The zoo is in a city park, and it is supported by local taxes. Does a zoo count as a government service or as a business open to the public? Would that change which part of the ADA applies to its paths, signs and restrooms?",
       hint: "Laws to look up: ADA Title II (state and local governments) and ADA Title III (businesses and nonprofits open to the public), plus the 2010 ADA Standards for Accessible Design. Search ada.gov for \"Title II\" and \"Title III\" to compare them.",
       lawButton: "A law can require a fix, but a person or an agency still has to make it. Who would do the work here?",
     },

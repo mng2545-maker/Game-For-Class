@@ -30,14 +30,40 @@ const { launch, openGame, suite, sleep } = require("./lib");
   T.check("settings are saved across a reload", kept.s === 1.6 && kept.t === "large" && kept.inv === true && kept.fov === 80 && kept.fs === "23px", kept);
   await ev(() => AI.resetSettings());
   T.check("reset restores defaults", await ev(() => AI.settings.sensitivity === 1 && AI.settings.fov === 70 && AI.engine.camera.fov === 70));
+  // keys saved by the older version (Q/E turned, Space used things) move to the new layout
+  await ev(() => localStorage.setItem("accessInspector.settings.v1", JSON.stringify({ keys: { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", turnLeft: "KeyQ", turnRight: "KeyE", lookUp: "KeyR", lookDown: "KeyF", run: "ShiftLeft", checklist: "KeyC", help: "KeyH", describe: "KeyP" } })));
+  await page.reload();
+  await page.waitForFunction(() => window.AI && AI.engine);
+  const mig = await ev(() => ({ ...AI.settings.keys }));
+  const vals = Object.values(mig).filter(Boolean);
+  T.check("old saved keys move to the new layout without clashes", mig.turnLeft === "KeyZ" && mig.turnRight === "KeyX" && mig.use === "KeyE" && mig.jump === "Space" && mig.describe === "KeyP" && mig.skip === null && new Set(vals).size === vals.length, mig);
+  await ev(() => AI.resetSettings());
 
   // ---------------------------------------------------------------- phase 1 HUD
   await page.mouse.click(5, 5); // a user gesture, so audio can start
   await ev(() => AI.debug.startP1("museum"));
   await sleep(1500);
   T.check("audio starts after a click", await ev(() => AI.audio.ready));
-  const comp = await ev(() => ({ hidden: document.querySelector("#compass").hidden, text: document.querySelector("#compass").textContent }));
-  T.check("compass points to the nearest uninspected spot", !comp.hidden && /Nearest \? \d+ ft/.test(comp.text), comp);
+  const comp = await ev(() => ({ hidden: document.querySelector("#compass").hidden, beacons: AI.engine.beacons.children.length }));
+  T.check("a real inspection has no guide arrows", comp.hidden && comp.beacons === 0, comp);
+  const bill = await ev(() => {
+    const D = AI.debug, S = D.S, before = document.querySelector("#bill").textContent;
+    const spot = S.loc.spots.find((x) => x.barrier && x.fixes.some((f) => f.cost > 0));
+    const fix = spot.fixes.filter((f) => f.cost > 0).sort((a, b) => b.cost - a.cost)[0];
+    S.insp[spot.id] = { tool: spot.tool, answer: "no", correct: true, tried: [spot.tool] };
+    D.inspectPanel(spot);
+    document.querySelector(`#panel [data-act="fix"][data-arg="${fix.id}"]`).click();
+    const pop = (document.querySelector("#bill .bill-pop") || {}).textContent;
+    const after = document.querySelector("#bill").textContent;
+    const noLimit = [...document.querySelectorAll('#panel [data-act="fix"]')].every((b) => b.getAttribute("aria-disabled") !== "true");
+    document.querySelector('#panel [data-act="fix"][data-arg="none"]').click();
+    const back = document.querySelector("#bill").textContent;
+    D.ACTS.closePanel();
+    delete S.insp[spot.id];
+    return { before, after, pop, cost: fix.cost, noLimit, back };
+  });
+  T.check("the HUD keeps a running repair bill", /Repair bill \$0/.test(bill.before) && bill.after.includes(bill.cost.toLocaleString("en-US")) && /^\+\$/.test(bill.pop || ""), bill);
+  T.check("there's no budget limit, and undoing a fix takes it off the bill", bill.noLimit && /Repair bill \$0/.test(bill.back), bill);
   for (const [w, h, ts] of [[1280, 720, "normal"], [900, 600, "normal"], [1100, 680, "larger"]]) {
     await page.setViewportSize({ width: w, height: h });
     await ev((ts) => { AI.setSetting("textSize", ts); AI.debug.toast("A test message that is long enough to wrap onto a second line, just to be sure.", "info"); }, ts);
@@ -261,15 +287,49 @@ const { launch, openGame, suite, sleep } = require("./lib");
   await ev(() => document.querySelector('[data-act="rebind"][data-arg="turnLeft"]').click());
   await page.keyboard.press("Escape");
   await sleep(150);
-  T.check("Esc cancels without closing settings", (await ev(() => AI.settings.keys.turnLeft === "KeyQ" && document.querySelector("#panel").dataset.kind === "settings")));
+  T.check("Esc cancels without closing settings", (await ev(() => AI.settings.keys.turnLeft === "KeyZ" && document.querySelector("#panel").dataset.kind === "settings")));
   await ev(() => document.querySelector('[data-act="rebind"][data-arg="turnLeft"]').click());
   await page.keyboard.press("Digit2");
   await sleep(150);
-  T.check("keys the game needs can't be taken", (await ev(() => AI.settings.keys.turnLeft === "KeyQ" && /already used/.test(document.querySelector("#key-msg").textContent))));
+  T.check("keys the game needs can't be taken", (await ev(() => AI.settings.keys.turnLeft === "KeyZ" && /already used/.test(document.querySelector("#key-msg").textContent))));
   const mv = await ev(() => { AI.debug.ACTS.closePanel(); const E = AI.engine; E.place(0, 10, 0); const z0 = E.player.z; E.keys = { KeyS: true }; E.simulate(0.5); E.keys = {}; E.simulate(1); const zS = E.player.z; E.keys = { KeyW: true }; E.simulate(0.5); const zW = E.player.z; E.keys = {}; return { forwardWithS: z0 - zS, withW: zW - zS }; });
   T.check("the new key moves you, the old one doesn't", mv.forwardWithS > 0.3 && Math.abs(mv.withW) < 0.01, mv);
   await ev(() => AI.debug.ACTS.help());
   T.check("help shows your keys", /\bS\b/.test(await ev(() => document.querySelector("#panel .controls li:nth-child(2)").textContent)));
+  // jumping: Space by default, about half a meter, never in a wheelchair
+  await ev(() => { AI.debug.ACTS.closePanel(); });
+  const jump = await ev(() => {
+    const E = AI.engine, P = E.player;
+    E.setMode("walk"); E.place(0, 10, 0); E.simulate(0.5);
+    const y0 = P.y; let top = y0;
+    E.wantJump = true;
+    for (let i = 0; i < 90; i++) { E.simulate(1 / 60); top = Math.max(top, P.y); }
+    const back = Math.abs(P.y - y0) < 0.001 && P.vy === 0;
+    E.setMode("chair"); E.place(0, 10, 0); E.simulate(0.5);
+    const c0 = P.y; let ctop = c0;
+    E.wantJump = true;
+    for (let i = 0; i < 60; i++) { E.simulate(1 / 60); ctop = Math.max(ctop, P.y); }
+    E.setMode("walk");
+    return { height: +(top - y0).toFixed(3), back, chair: +(ctop - c0).toFixed(3) };
+  });
+  T.check("a jump goes about half a meter up and lands again", jump.height > 0.35 && jump.height < 0.6 && jump.back, jump);
+  T.check("you can't jump in a wheelchair", jump.chair === 0, jump);
+  const spaceJump = await ev(() => {
+    const E = AI.engine; E.place(0, 10, 0); E.simulate(0.5);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent("keyup", { code: "Space", bubbles: true }));
+    const y0 = E.player.y; E.simulate(0.15); return E.player.y - y0;
+  });
+  T.check("Space jumps", spaceJump > 0.2, spaceJump);
+  const speeds = await ev(() => {
+    const E = AI.engine, P = E.player;
+    const run = (m) => { AI.setSetting("moveSpeed", m); E.place(0, 10, 0); E.simulate(0.4); const z0 = P.z; E.keys = { [AI.settings.keys.forward]: true }; E.simulate(1); E.keys = {}; const d = Math.abs(P.z - z0); E.simulate(0.5); return d; };
+    const normal = run(1), fast = run(1.5), slow = run(0.6);
+    AI.setSetting("moveSpeed", 1);
+    return { normal: +normal.toFixed(2), fast: +fast.toFixed(2), slow: +slow.toFixed(2) };
+  });
+  T.check("walking is quicker than before (over 3.5 m in a second)", speeds.normal > 3.5, speeds);
+  T.check("the walking speed setting changes your pace", speeds.fast > speeds.normal * 1.3 && speeds.slow < speeds.normal * 0.75, speeds);
   await ev(() => { AI.resetSettings(); AI.debug.ACTS.closePanel(); });
   T.check("reset restores the default keys", await ev(() => AI.settings.keys.forward === "KeyW" && AI.settings.keys.back === "KeyS"));
 
@@ -365,7 +425,7 @@ const { launch, openGame, suite, sleep } = require("./lib");
   await page.reload();
   await page.waitForFunction(() => window.AI && AI.engine);
   const cont = await ev(() => { const b = document.querySelector('#screen [data-act="continue"]'); return b ? b.textContent : null; });
-  T.check("the title screen offers to continue", /Continue: Saint Louis Art Museum, inspection/.test(cont || ""), cont);
+  T.check("the title screen offers to continue", /Continue: Hillcrest Art Museum, inspection/.test(cont || ""), cont);
   await ev(() => document.querySelector('#screen [data-act="continue"]').click());
   await sleep(600);
   const back2 = await ev(() => ({ phase: AI.debug.S.phase, insp: Object.keys(AI.debug.S.insp).length, fix: AI.debug.S.fixes.msDesk, x: +AI.engine.player.x.toFixed(1), z: +AI.engine.player.z.toFixed(1) }));

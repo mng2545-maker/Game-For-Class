@@ -9,12 +9,11 @@
 
   AI.TEXT = {
     title: "Access Inspector",
-    tagline: "Inspect a real place for accessibility barriers. Then go through it as someone who lives with your choices.",
-    budget: 5000,
+    tagline: "Inspect a place for accessibility barriers. Then go through it as someone who lives with your choices.",
     startEnergy: 10,
-    costNote: "Fix costs are simplified game estimates to balance the budget. They are not real quotes.",
+    costNote: "Fix costs are simplified game estimates, not real quotes. The repair bill adds them up so you can see what accessibility costs the people who manage a building.",
     disclaimer:
-      "These are real places, but the layouts, measurements and barriers in this game are made up for teaching, except the University Square barriers marked \"From my real audit.\" Nothing here is an inspection of the real buildings.",
+      "The places in this game are made up. Their names, layouts, measurements and barriers were invented for teaching, except the apartment barriers marked \"From my real audit,\" which I found at a real building. Nothing here is an inspection of a real place.",
   };
 
   // CHEC 101: the short lesson before the game.
@@ -140,7 +139,7 @@
         "CHEC-Mobility (CHEC-M)© checklist (revised July 23, 2014).",
         "Community Health Environment Checklist: Low Vision Impairment Specific (CHEC-LV)©.",
         "Dashner, J. CHEC Training (presentation). Program in Occupational Therapy, St. Louis. Source of the CHEC 101 slides, including the 19 million figure (American Community Survey, 2011) and Stark, Hollingsworth, Morgan & Gray (2007).",
-        "My Accessibility Audit of University Square Apartments (Nov. 4, 2026).",
+        "My accessibility audit of an apartment building (Nov. 4, 2026).",
         "Retief, M., & Letsosa, R. (2018). Models of disability: A brief overview.",
         "Iezzoni, L. I., & Long-Bellil, L. M. (2012). Training physicians about caring for persons with disabilities: \"Nothing about us without us!\"",
       ],

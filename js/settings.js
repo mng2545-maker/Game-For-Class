@@ -22,20 +22,21 @@
     captions: true,
     textSize: "normal", // normal | large | larger
     showFps: false,
+    moveSpeed: 1, // walking speed, 0.6 to 1.6 times the normal speed
     autoScale: 1, // the resolution Automatic graphics settled on last time (0.6 to 1), so it starts there
     padLayout: "standard", // standard | swapAB | swapSticks | both
     keys: null, // filled in below
   };
   // Keyboard actions you can rebind in Settings. Arrow keys also move, unless you give one a job.
-  const KEY_DEFAULTS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", turnLeft: "KeyQ", turnRight: "KeyE", lookUp: "KeyR", lookDown: "KeyF", run: "ShiftLeft", checklist: "KeyC", help: "KeyH", describe: "KeyT" };
+  const KEY_DEFAULTS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", turnLeft: "KeyZ", turnRight: "KeyX", lookUp: "KeyR", lookDown: "KeyF", run: "ShiftLeft", use: "KeyE", jump: "Space", checklist: "KeyC", help: "KeyH", describe: "KeyT", skip: "KeyP" };
   DEFAULTS.keys = KEY_DEFAULTS;
   // Controller buttons for each action, by their standard number (0 is A). Start and View always pause,
   // and the D-pad and left stick move through menus.
-  const PAD_DEFAULTS = { use: 0, back: 1, checklist: 3, help: 2, modePrev: 4, modeNext: 5, describe: 12 };
+  const PAD_DEFAULTS = { use: 0, back: 1, checklist: 3, help: 2, modePrev: 4, modeNext: 5, describe: 12, jump: 7 };
   DEFAULTS.padButtons = PAD_DEFAULTS;
   AI.PAD_ACTIONS = [
     ["use", "Use things"], ["back", "Back"], ["checklist", "Open the checklist"], ["help", "Show the controls"],
-    ["modePrev", "Previous mode"], ["modeNext", "Next mode"], ["describe", "Say what's around you"],
+    ["modePrev", "Previous mode"], ["modeNext", "Next mode"], ["describe", "Say what's around you"], ["jump", "Jump"],
   ];
   AI.PAD_NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Start", "Left stick press", "Right stick press", "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Home"];
   AI.PAD_RESERVED = [8, 9, 16];
@@ -44,17 +45,18 @@
   AI.KEY_ACTIONS = [
     ["forward", "Move forward"], ["back", "Move back"], ["left", "Step left"], ["right", "Step right"],
     ["turnLeft", "Turn left"], ["turnRight", "Turn right"], ["lookUp", "Look up"], ["lookDown", "Look down"],
-    ["run", "Move faster (hold)"], ["checklist", "Open the checklist"], ["help", "Show the controls"],
-    ["describe", "Say what's around you"],
+    ["run", "Move faster (hold)"], ["use", "Use, inspect, open"], ["jump", "Jump"],
+    ["checklist", "Open the checklist"], ["help", "Show the controls"], ["describe", "Say what's around you"],
+    ["skip", "Skip the practice room"],
   ];
   // Keys the game already uses for something fixed.
-  AI.RESERVED_KEYS = ["Escape", "Enter", "NumpadEnter", "Space", "Tab", "Digit1", "Digit2", "Digit3", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "MetaLeft", "MetaRight"];
+  AI.RESERVED_KEYS = ["Escape", "Enter", "NumpadEnter", "Tab", "Digit1", "Digit2", "Digit3", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "MetaLeft", "MetaRight"];
   AI.keyName = (code) => {
     if (!code) return "none";
     if (/^Key[A-Z]$/.test(code)) return code.slice(3);
     if (/^Digit\d$/.test(code)) return code.slice(5);
     if (/^Numpad/.test(code)) return "Num " + code.slice(6);
-    const names = { ShiftLeft: "Left Shift", ShiftRight: "Right Shift", ControlLeft: "Left Ctrl", ControlRight: "Right Ctrl", AltLeft: "Left Alt", AltRight: "Right Alt", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", CapsLock: "Caps Lock", Backspace: "Backspace" };
+    const names = { Space: "Space", ShiftLeft: "Left Shift", ShiftRight: "Right Shift", ControlLeft: "Left Ctrl", ControlRight: "Right Ctrl", AltLeft: "Left Alt", AltRight: "Right Alt", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", CapsLock: "Caps Lock", Backspace: "Backspace" };
     return names[code] || code;
   };
 
@@ -77,9 +79,28 @@
   const settings = { ...DEFAULTS };
   for (const k of Object.keys(DEFAULTS)) if (saved[k] !== undefined && typeof saved[k] === typeof DEFAULTS[k]) settings[k] = saved[k];
   settings.keys = { ...KEY_DEFAULTS, ...(saved.keys && typeof saved.keys === "object" ? saved.keys : {}) };
+  // Keys saved before E became "use" and Space became "jump": move the old Q/E turning to Z/X.
+  if (saved.keys && typeof saved.keys === "object" && !("use" in saved.keys)) {
+    if (settings.keys.turnLeft === "KeyQ") settings.keys.turnLeft = KEY_DEFAULTS.turnLeft;
+    if (settings.keys.turnRight === "KeyE") settings.keys.turnRight = KEY_DEFAULTS.turnRight;
+  }
+  // No key may do two jobs: a later action that clashes gets its default, or no key if that's taken too.
+  {
+    const taken = new Set();
+    for (const [a] of AI.KEY_ACTIONS) {
+      let code = settings.keys[a];
+      if (code && (taken.has(code) || AI.RESERVED_KEYS.includes(code))) code = !taken.has(KEY_DEFAULTS[a]) ? KEY_DEFAULTS[a] : null;
+      settings.keys[a] = code;
+      if (code) taken.add(code);
+    }
+  }
   settings.padButtons = { ...PAD_DEFAULTS };
   if (saved.padButtons && typeof saved.padButtons === "object")
     for (const a of Object.keys(PAD_DEFAULTS)) if (Number.isInteger(saved.padButtons[a]) && saved.padButtons[a] >= 0 && saved.padButtons[a] < 32) settings.padButtons[a] = saved.padButtons[a];
+  // A button saved for another action before "jump" existed keeps that action; jump moves to a free one.
+  if (Object.keys(settings.padButtons).some((a) => a !== "jump" && settings.padButtons[a] === settings.padButtons.jump))
+    settings.padButtons.jump = [7, 6, 10, 11, 14, 15].find((i) => !Object.values(settings.padButtons).includes(i)) ?? 7;
+  settings.moveSpeed = Math.min(1.6, Math.max(0.6, Number(settings.moveSpeed) || 1));
   settings.autoScale = Math.min(1, Math.max(0.6, Number(settings.autoScale) || 1));
   // The operating system's "reduce motion" choice is the default.
   if (saved.reduceMotion === undefined && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {

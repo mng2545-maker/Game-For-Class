@@ -39,7 +39,6 @@
     return !!(f && f.works);
   };
   const spent = () => spotsOf().reduce((t, s) => t + ((fixOf(s) || {}).cost || 0), 0);
-  const budgetLeft = () => T.budget - spent();
   const inspected = (s) => S.insp[s.id] && S.insp[s.id].answer;
   const rightCall = (s) => {
     const f = fixOf(s);
@@ -79,6 +78,7 @@
   let padCaptureEnd = null;
   const cancelPadCapture = () => padCaptureEnd && padCaptureEnd();
   const padSticks = () => (/swapSticks|both/.test(AI.settings.padLayout) ? "right stick moves, left stick looks" : "left stick moves, right stick looks");
+  const skipLabel = () => (AI.settings.keys.skip ? `Skip practice (${esc(keyOf("skip"))})` : "Skip practice");
   const withKeys = (text) => text.replace(/\{(\w+)\}/g, (m, a) => (a in AI.settings.keys ? keyOf(a) : m));
   const in3D = () => !!E && !$("#hud").hidden && (S.phase === "practice" || S.phase === "p1" || S.phase === "p2");
 
@@ -182,13 +182,13 @@
         <h2 style="font-size:1.1rem">How to play</h2>
         <ul class="controls">
           <li><strong>Look:</strong> move the mouse (click the view first). No mouse: ${kbd("turnLeft", "turnRight")} turn, ${kbd("lookUp", "lookDown")} look up and down.</li>
-          <li><strong>Move:</strong> ${kbd("forward", "left", "back", "right")} or the arrow keys. Hold ${kbd("run")} to go faster.</li>
-          <li><strong>Inspect or open:</strong> point at it and click, or press <kbd>Space</kbd>.</li>
+          <li><strong>Move:</strong> ${kbd("forward", "left", "back", "right")} or the arrow keys. Hold ${kbd("run")} to go faster. ${kbd("jump")} jumps.</li>
+          <li><strong>Inspect or open:</strong> point at it and click, or press ${kbd("use")}.</li>
           <li><strong>Try it yourself:</strong> <kbd>1</kbd> walk, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision.</li>
           <li><strong>Checklist:</strong> ${kbd("checklist")} shows every spot. You can jump to each one from there.</li>
           <li><strong>Hear what's around you:</strong> ${kbd("describe")}. Handy with a screen reader.</li>
           <li><strong>Pause and settings:</strong> <kbd>Esc</kbd>.</li>
-          <li><strong>Controller:</strong> sticks move and look, <strong>${padOf("use")}</strong> uses things, <strong>${padOf("describe")}</strong> says what's around you, <strong>Start</strong> pauses.</li>
+          <li><strong>Controller:</strong> sticks move and look, <strong>${padOf("use")}</strong> uses things, <strong>${padOf("jump")}</strong> jumps, <strong>${padOf("describe")}</strong> says what's around you, <strong>Start</strong> pauses.</li>
         </ul>
       </div>
       <p class="small">${esc(T.costNote)}</p>
@@ -255,6 +255,7 @@
 
   function rebuild(keepDoors) {
     const loc = S.loc;
+    E.guides = S.phase === "practice";
     const measures = loc.spots.filter((s) => S.insp[s.id] && S.insp[s.id].tool && s.measure && S.phase !== "p2").map((s) => s.measure);
     const W = E.load(loc, { fixes: S.fixes, keepDoors, phase: S.phase, visitor: S.visitor, app: API, showMeasures: measures });
     // inspection targets
@@ -347,7 +348,7 @@
           openPanel(`
             <h2 id="panel-title">You're ready</h2>
             <p>You measured a doorway, scored it against the CHEC, and found out for yourself why 2 inches matter.</p>
-            <p>Next, choose a real place to inspect. You'll have a $5,000 budget to fix what you find. Then you'll go through the place as Maya and as Rosa.</p>
+            <p>Next, choose a place to inspect. Every fix you pick adds to a running repair bill, so you'll see what accessibility costs the people who run the building. Then you'll go through the place as Maya and as Rosa.</p>
             <div class="panel-foot"><button data-act="keepPracticing">Keep practicing</button><button class="primary" data-act="select">Choose a place</button></div>`, "center");
       }, 900);
     }
@@ -392,7 +393,7 @@
     showScreen(`
       <p class="kicker">Choose a place</p>
       <h1>Where will you inspect?</h1>
-      <p>Each place has its own barriers, a $5,000 budget, and the same two visitors: Maya and Rosa.</p>
+      <p>Each place has its own barriers, a running repair bill, and the same two visitors: Maya and Rosa.</p>
       <div class="places">
         ${LOC_ORDER.filter((id) => AI.LOCATIONS[id]).map((id) => {
           const L = AI.LOCATIONS[id];
@@ -422,7 +423,7 @@
         <ul>
           <li>Find all <strong>${L.spots.length}</strong> yellow <strong>?</strong> markers. Point at each one and click to inspect it.</li>
           <li>Pick the right tool, then score the spot against its CHEC item: does it pass, or is it a barrier?</li>
-          <li>Decide what to fix. You have <strong>${money(T.budget)}</strong>. Some fixes cost nothing.</li>
+          <li>Decide what to fix. Each fix adds to the repair bill at the top of the screen, so you can see what it costs the building's management. Some fixes cost nothing.</li>
           <li>Press <kbd>2</kbd> to try any spot in a wheelchair, or <kbd>3</kbd> to see it with low vision.</li>
           <li>Press ${kbd("checklist")} for your checklist. When every spot is done, finish the inspection there.</li>
         </ul>
@@ -515,12 +516,11 @@
         const why = spot.why || (spot.barrier ? `The reading, ${spot.reading}, doesn't meet this item.` : `The reading, ${spot.reading}, meets this item.`);
         h += `<p class="feedback ${st.correct ? "" : "wrong"}" role="status"><strong>${st.correct ? "Right." : "Not quite."}</strong> ${spot.barrier ? "It's a barrier." : "It passes."} ${esc(why)}</p>`;
         h += `<h3>3. ${spot.barrier ? "Fix it?" : "Change anything?"}</h3>
-          <p>Budget left: <strong>${money(budgetLeft())}</strong></p>
+          <p>Repair bill so far: <strong>${money(spent())}</strong></p>
           <div class="fixes">${spot.fixes.map((f) => {
             const pressed = chosen === f.id || (!chosen && f.id === "none");
-            const afford = f.cost <= budgetLeft() + ((fixOf(spot) || {}).cost || 0);
-            return `<button data-act="fix" data-arg="${f.id}" aria-pressed="${pressed}" ${afford ? "" : 'aria-disabled="true"'}>
-              <span class="lbl">${esc(f.label)}${f.note ? `<small>${esc(f.note)}</small>` : ""}${!afford ? "<small>Not enough budget left</small>" : ""}</span>
+            return `<button data-act="fix" data-arg="${f.id}" aria-pressed="${pressed}">
+              <span class="lbl">${esc(f.label)}${f.note ? `<small>${esc(f.note)}</small>` : ""}</span>
               <span class="cost">${f.cost ? money(f.cost) : "$0"}</span></button>`;
           }).join("")}</div>`;
         if (spot.affects && spot.barrier) h += `<p class="small">Affects ${spot.affects.map((w) => AI.VISITORS[w].name).join(" and ")} in Phase 2.</p>`;
@@ -569,16 +569,33 @@
   function chooseFix(id) {
     const spot = spotById($("#panel").dataset.spot);
     const f = spot.fixes.find((x) => x.id === id);
-    const cur = fixOf(spot);
-    if (f.cost > budgetLeft() + (cur ? cur.cost : 0)) return;
+    const before = spent();
     if (id === "none") delete S.fixes[spot.id];
     else S.fixes[spot.id] = id;
     rebuildKeep();
     inspectPanel(spot);
     if (f.works) toast(`${f.label}: done.`, "good", 3000, true);
     sfx(f.cost ? "money" : "click");
+    billChange(spent() - before);
     const btn = $(`#panel [data-act="fix"][data-arg="${id}"]`);
     if (btn) btn.focus();
+  }
+
+  // The repair bill in the corner pops up by the amount a fix added (or saved).
+  function billChange(d) {
+    if (!d) return;
+    updateHUD();
+    const el = $("#bill");
+    if (!el) return;
+    const pop = document.createElement("span");
+    pop.className = "bill-pop " + (d > 0 ? "up" : "down");
+    pop.textContent = (d > 0 ? "+" : "−") + money(Math.abs(d));
+    pop.setAttribute("aria-hidden", "true");
+    el.appendChild(pop);
+    el.classList.remove("bump");
+    void el.offsetWidth;
+    el.classList.add("bump");
+    setTimeout(() => pop.remove(), 1600);
   }
 
   function rebuildKeep() {
@@ -599,7 +616,7 @@
     const all = spotsOf().every(inspected);
     const n = spotsOf().filter(inspected).length;
     let h = `<h2 id="panel-title">Checklist: ${esc(S.loc.name)}</h2>
-      <p class="sub">${n} of ${spotsOf().length} inspected · ${money(budgetLeft())} left</p>`;
+      <p class="sub">${n} of ${spotsOf().length} inspected · Repair bill ${money(spent())}</p>`;
     for (const g of groups) {
       h += `<h3>${esc(g.name)}</h3>`;
       for (const s of g.spots) {
@@ -667,7 +684,7 @@
     showScreen(`
       <p class="kicker noprint">Phase 1 complete</p>
       <h1>Audit report: ${esc(L.name)}</h1>
-      <p class="small">${esc(L.where)} · Inspector points: <strong>${points()}</strong> of ${spotsOf().length * 20} · You scored ${right} of ${spotsOf().length} spots correctly · Spent ${money(spent())} of ${money(T.budget)}</p>
+      <p class="small">${esc(L.where)} · Inspector points: <strong>${points()}</strong> of ${spotsOf().length * 20} · You scored ${right} of ${spotsOf().length} spots correctly · Repair bill ${money(spent())}</p>
       <div class="card"><h2>CHEC score</h2>
         <p>The CHEC scores each item Yes (1 point) or No (0 points), then turns the total into a score out of 100.</p>
         <div class="score">${block("M", "CHEC-M (mobility)")}${block("LV", "CHEC-LV (low vision)")}</div>
@@ -877,7 +894,7 @@
         <table><thead><tr><th>Visitor</th><th>Goal</th><th>Energy left</th><th>Barriers hit</th></tr></thead><tbody>
         ${["maya", "rosa"].map((w) => { const r = R[w] || {}; const V = AI.VISITORS[w]; return `<tr><th>${V.name}</th><td class="${r.status === "fail" ? "no" : "yes"}">${r.status === "success" ? "Reached it on her own" : r.status === "help" ? "Reached it, with help" : "Didn't reach it"}</td><td>${r.energy ?? "—"} of ${T.startEnergy}</td><td>${(r.met || []).length}</td></tr>`; }).join("")}
         </tbody></table>
-        <p>Inspector points: <strong>${points()}</strong> of ${spotsOf().length * 20}. You spent <strong>${money(spent())}</strong> of ${money(T.budget)}.</p></div>`;
+        <p>Inspector points: <strong>${points()}</strong> of ${spotsOf().length * 20}. Your repair bill: <strong>${money(spent())}</strong>.</p></div>`;
     } else if (i === 1) {
       body = `<div class="card"><h2>What you saw vs. what they lived</h2>
         <table><thead><tr><th>Barrier</th><th>You, the inspector</th><th>Maya</th><th>Rosa</th></tr></thead><tbody>
@@ -894,10 +911,10 @@
         <div class="card"><h2>What it costs</h2>
         <div class="score">
           <div><span class="small">The most expensive fixes</span><strong>${money(priciest)}</strong></div>
-          <div><span class="small">You spent</span><strong>${money(spent())}</strong></div>
+          <div><span class="small">Your repair bill</span><strong>${money(spent())}</strong></div>
           <div><span class="small">The cheapest fixes that still work</span><strong>${money(cheapest)}</strong></div>
         </div>
-        ${cheapest > T.budget ? `<p>Here, even the cheapest fixes that work cost more than your ${money(T.budget)} budget. Someone has to decide which barriers wait, and who keeps paying for them.</p>` : ""}
+        <p>${spent() > cheapest ? `Fixes that work for every barrier could have cost ${money(cheapest)}. Your bill was ${money(spent() - cheapest)} more. Sometimes the pricier fix is better, and sometimes it's money that could have fixed something else.` : `You fixed what you fixed for the least money that still works. Managers have to make that call for every barrier: which ones get fixed now, and which ones wait.`}</p>
         <p>Fixes that cost $100 or less:</p><ul>${free.map(({ s, f }) => `<li>${esc(s.name)}: ${esc(f.label)} (${f.cost ? money(f.cost) : "free"})</li>`).join("")}</ul>
         <p>${esc(AI.WRAP.tradeoff)}</p>
         <p class="quote">"${esc(AI.WRAP.cheap)}"</p><p class="small">My instructor's feedback on my real audit.</p></div>`;
@@ -945,10 +962,10 @@
       const step = S.loc.steps[S.practice.step];
       info = `<div class="loc">CHEC 101: Practice room</div><div>Step ${Math.min(S.practice.step + 1, S.loc.steps.length - 1)} of ${S.loc.steps.length - 1}</div>`;
       goals = `<strong>${esc(withKeys(step.text))}</strong>`;
-      buttons = `<button data-act="checklist">Checklist (${esc(keyOf("checklist"))})</button><button data-act="select">Skip practice</button>`;
+      buttons = `<button data-act="checklist">Checklist (${esc(keyOf("checklist"))})</button><button data-act="select">${skipLabel()}</button>`;
     } else if (S.phase === "p1") {
       const n = spotsOf().filter(inspected).length;
-      info = `<div class="loc">${esc(S.loc.name)}</div><div>Phase 1: Inspection</div><div class="money">${money(budgetLeft())} left</div><div>Inspected ${n} of ${spotsOf().length}</div>`;
+      info = `<div class="loc">${esc(S.loc.name)}</div><div>Phase 1: Inspection</div><div class="money" id="bill">Repair bill <strong>${money(spent())}</strong></div><div>Inspected ${n} of ${spotsOf().length}</div>`;
       buttons = `<button data-act="checklist" class="${n === spotsOf().length ? "primary" : ""}">${n === spotsOf().length ? "Finish" : "Checklist"} (${esc(keyOf("checklist"))})</button><button data-act="help">Help (${esc(keyOf("help"))})</button>`;
     } else if (S.phase === "p2") {
       const V = AI.VISITORS[S.visitor], R = S.run;
@@ -974,12 +991,13 @@
     openPanel(`<h2 id="panel-title">Controls</h2>
       <ul class="controls">
         <li><strong>Look:</strong> mouse. Or ${kbd("turnLeft", "turnRight")} to turn and ${kbd("lookUp", "lookDown")} to look up and down.</li>
-        <li><strong>Move:</strong> ${kbd("forward", "left", "back", "right")} or arrow keys. ${kbd("run")} goes faster.</li>
-        <li><strong>Inspect, open doors, press buttons:</strong> point the crosshair at it and click, or press <kbd>Space</kbd> or <kbd>Enter</kbd>.</li>
+        <li><strong>Move:</strong> ${kbd("forward", "left", "back", "right")} or arrow keys. ${kbd("run")} goes faster. ${kbd("jump")} jumps (not in a wheelchair). Walking speed is in Settings.</li>
+        <li><strong>Inspect, open doors, press buttons:</strong> point the crosshair at it and click, or press ${kbd("use")} or <kbd>Enter</kbd>.</li>
+        ${S.phase === "practice" ? `<li><strong>Skip the practice room:</strong> ${kbd("skip")}.</li>` : ""}
         ${S.phase === "p2" ? "" : `<li><strong>Modes:</strong> <kbd>1</kbd> walk, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision.</li><li><strong>Checklist:</strong> ${kbd("checklist")}. Use "Go there" to jump to any spot.</li>`}
         <li><strong>Hear what's around you:</strong> ${kbd("describe")} says where your goal is and what you can use nearby, with how far and which way.</li>
         <li><strong>Pause, settings, free the mouse:</strong> <kbd>Esc</kbd>.</li>
-        <li><strong>Controller:</strong> ${padSticks()}, <strong>${padOf("use")}</strong> uses things, <strong>${padOf("back")}</strong> goes back, <strong>Start</strong> pauses, <strong>${padOf("describe")}</strong> says what's around you${S.phase === "p2" ? "" : `, <strong>${padOf("checklist")}</strong> checklist, <strong>${padOf("modePrev")}</strong> / <strong>${padOf("modeNext")}</strong> change mode`}.</li>
+        <li><strong>Controller:</strong> ${padSticks()}, <strong>${padOf("use")}</strong> uses things, <strong>${padOf("jump")}</strong> jumps, <strong>${padOf("back")}</strong> goes back, <strong>Start</strong> pauses, <strong>${padOf("describe")}</strong> says what's around you${S.phase === "p2" ? "" : `, <strong>${padOf("checklist")}</strong> checklist, <strong>${padOf("modePrev")}</strong> / <strong>${padOf("modeNext")}</strong> change mode`}.</li>
       </ul>
       <p class="small">${esc(T.disclaimer)}</p>
       <div class="panel-foot"><button data-act="pause">Back</button><button class="primary" data-act="closePanel">Back to the game</button></div>`, "center", "help");
@@ -995,6 +1013,7 @@
       <div class="menu">
         <button class="primary" data-act="closePanel">Resume</button>
         ${S.phase !== "p2" ? '<button data-act="checklist">Checklist</button>' : ""}
+        ${S.phase === "practice" ? `<button data-act="select">${skipLabel()}</button>` : ""}
         <button data-act="settings">Settings</button>
         <button data-act="help">Controls</button>
         <button data-act="unstuck">Stuck? Go back to the start point</button>
@@ -1049,6 +1068,7 @@
     return `<h2 id="panel-title">Settings</h2>
       <p class="sub">Changes save automatically on this computer.</p>
       <h3>Controls</h3>
+      ${range("moveSpeed", "Walking speed", 0.6, 1.6, 0.1, (v) => (+v).toFixed(1) + "×")}
       ${range("sensitivity", "Look speed", 0.3, 2.5, 0.1, (v) => (+v).toFixed(1) + "×")}
       ${check("invertY", "Invert looking up and down")}
       ${select("padLayout", "Controller layout", { standard: "Standard", swapAB: "Swap A and B", swapSticks: "Swap the sticks (left-handed)", both: "Swap A and B, and the sticks" })}
@@ -1303,8 +1323,14 @@
   }
 
   let lastCompass = "", lastCompassLabel = null;
+  // Guide arrows are for learning: only the practice room shows them. In a real
+  // inspection you find your own way (the describe key still tells you where things are).
   function updateCompass() {
     const el = $("#compass");
+    if (S.phase !== "practice") {
+      if (!el.hidden) el.hidden = true;
+      return;
+    }
     let b = E.beaconPos, label = "";
     if (!b && S.phase === "p1") {
       // Phase 1: point at the nearest place not yet inspected.
@@ -1744,6 +1770,7 @@
     if (c === AI.settings.keys.checklist && (S.phase === "p1" || S.phase === "practice")) checklistPanel();
     if (c === AI.settings.keys.help) helpPanel();
     if (c === AI.settings.keys.describe) describeAround();
+    if (c === AI.settings.keys.skip && S.phase === "practice") ACTS.select();
   }
 
   let lastYaw = null;

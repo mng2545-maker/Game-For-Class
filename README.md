@@ -1,33 +1,35 @@
 # Access Inspector
 
-A first-person 3D browser game about accessibility, built for a class on the Americans with Disabilities Act and other legislation. You inspect a real place with the **CHEC** checklists, decide what to fix on a budget, and then go through the same place as a visitor who lives with your choices.
+A first-person 3D browser game about accessibility, built for a class on the Americans with Disabilities Act and other legislation. You inspect a place with the **CHEC** checklists, decide what to fix while a running repair bill shows what it costs, and then go through the same place as a visitor who lives with your choices.
 
 ## How it works
 
 1. **CHEC 101.** A short lesson on why the Community Health Environment Checklist exists and how to use it. Then a practice room where you measure doorways, roll a wheelchair up two ramps and check the light in a dim hallway.
 2. **Pick a place.**
-   - **University Square Apartments**: based on my accessibility audit. Spots tagged "From my real audit" come from that audit.
-   - **Saint Louis Zoo**: the front gate, a steep hill, the sea lion overlook, a dark railroad underpass and a family restroom.
-   - **Saint Louis Art Museum**: a street crossing, the grand front steps, a sunny sculpture hall, a dim hallway, a painting gallery and a restroom.
-3. **Phase 1: Inspect.** Walk around and find each yellow **?** marker. For each one, pick the right tool (tape measure, force gauge, light meter, angle finder, stopwatch, or look and listen), check the reading against the real CHEC item and decide whether it passes. Then spend your $5,000 budget on fixes. You get an audit report with a CHEC score before and after your fixes.
+   - **Maple Court Apartments**: based on my accessibility audit of a real building. Spots tagged "From my real audit" come from that audit.
+   - **Riverbend Zoo**: the front gate, a steep hill, the sea lion overlook, a dark railroad underpass and a family restroom.
+   - **Hillcrest Art Museum**: a street crossing, the grand front steps, a sunny sculpture hall, a dim hallway, a painting gallery and a restroom.
+3. **Phase 1: Inspect.** Walk around and find each yellow **?** marker. For each one, pick the right tool (tape measure, force gauge, light meter, angle finder, stopwatch, or look and listen), check the reading against the real CHEC item and decide whether it passes. Then choose fixes. Each one adds to a running repair bill on screen, so you see what accessibility costs the people who manage the building. You get an audit report with a CHEC score before and after your fixes.
 4. **Phase 2: Walk through it.** Play as **Maya**, who uses a manual wheelchair, and then as **Rosa**, who has low vision. You move the way they do. Narrow gaps, ledges, steep slopes and heavy doors stop Maya. Dim light and glare blur Rosa's view. Each barrier you missed or didn't fix costs energy.
 5. **Wrap-up.** Results, a "Two views" comparison of what you saw and what they lived, what the fixes cost, a "Who's responsible?" activity and discussion questions.
 
-The zoo and museum use real names, but their layouts, measurements and barriers are made up for teaching. The game says so on the place-selection screen and the sources page.
+All three places are made up: their names, layouts, measurements and barriers were invented for teaching. The only exception is the apartment spots tagged "From my real audit", which are things I found at a real building. The game says so on the place-selection screen and the sources page.
 
 ## Controls
 
 | Action | Keyboard and mouse | Controller |
 | --- | --- | --- |
-| Look | Mouse (click the view first). No mouse: **Q** and **E** turn, **R** and **F** look up and down. | Right stick |
-| Move | **W A S D** or the arrow keys. **Shift** goes faster. | Left stick |
-| Inspect, open a door, press a button | Point the crosshair at it and click, or press **Space** or **Enter**. | **A** |
+| Look | Mouse (click the view first). No mouse: **Z** and **X** turn, **R** and **F** look up and down. | Right stick |
+| Move | **W A S D** or the arrow keys. **Shift** goes faster. **Settings → Walking speed** sets your normal pace. | Left stick |
+| Jump (not in a wheelchair) | **Space** | **RT** |
+| Inspect, open a door, press a button | Point the crosshair at it and click, or press **E** or **Enter**. | **A** |
 | Switch mode (practice and Phase 1) | **1** walk, **2** wheelchair, **3** low vision | **LB** / **RB** |
 | Checklist and "Go there" | **C** | **Y** |
 | Controls | **H** | **X** |
 | Say what's around you | **T** | **D-pad up** |
 | Pause menu | **Esc** | **Start** |
 | Back / close | **Esc** | **B** |
+| Skip the practice room | **P** (or **Skip practice** in the pause menu) | Pause menu |
 
 You can change every letter key in **Settings → Keys**, and move each controller action to any button in **Settings → Controller buttons** (if two actions would share a button, they swap). The help text in the game always shows your keys and buttons. **Start** always pauses. In menus, a controller moves focus with the D-pad or left stick, and **left** and **right** change sliders. **Settings → Controller layout** can swap A and B, swap the sticks for left-handed play, or both.
 
@@ -65,10 +67,10 @@ All sound is made in code. There are no sound files. You hear footsteps that cha
 | `style.css` | Screens, panels and the heads-up display |
 | `js/content.js` | Shared words: the CHEC 101 slides, tools, visitors, wrap-up text and sources |
 | `js/loc-practice.js` | The CHEC 101 practice room |
-| `js/loc-university.js` | University Square Apartments |
-| `js/loc-zoo.js` | Saint Louis Zoo |
-| `js/loc-museum.js` | Saint Louis Art Museum |
-| `js/app.js` | Game flow: screens, inspection, budget, encounters, report, wrap-up, pause menu and settings |
+| `js/loc-university.js` | Maple Court Apartments |
+| `js/loc-zoo.js` | Riverbend Zoo |
+| `js/loc-museum.js` | Hillcrest Art Museum |
+| `js/app.js` | Game flow: screens, inspection, repair bill, encounters, report, wrap-up, pause menu and settings |
 | `js/settings.js` | Settings, key choices and saved progress |
 | `js/audio.js` | Sound effects, background sound and captions, all made in code |
 | `js/engine.js` | First-person movement, collisions, the wheelchair and low-vision modes, the controller and graphics quality |
@@ -101,7 +103,7 @@ The `tests` folder drives the real game in a headless browser and checks it from
 | --- | --- |
 | `smoke` | Every place, both phases, both visitors, with and without fixes, and every wrap-up screen, with no errors. Load time, and no memory growth after loading places again and again. |
 | `physics` | 37 checks: each barrier stops the wheelchair, each fix lets it through, walking can do what it should, falling out of the world puts you back on solid ground, and movement stays fast to compute. |
-| `systems` | Settings and saving, the speed test, Continue, key changes, the pause menu, captions, sounds, the compass, HUD layout at three sizes, the hover outline, the controller and its layouts, touch controls, a graphics-card reset, switching tabs, blocked storage, and the screen shown when 3D graphics can't start. |
+| `systems` | Settings and saving, the speed test, Continue, key changes, the pause menu, captions, sounds, the repair bill, no guide arrows outside practice, HUD layout at three sizes, the hover outline, the controller and its layouts, touch controls, a graphics-card reset, switching tabs, blocked storage, and the screen shown when 3D graphics can't start. |
 | `a11y` | The axe accessibility checker (WCAG 2.1 A and AA plus best practices) on every screen and panel. |
 | `practice` | The practice room played with the keyboard alone. |
 | `perf` | Performance budgets at every place and quality level: CPU time per frame, no frame long enough to stutter, no shaders compiled mid-play, garbage collection, draw calls, triangles and graphics memory. Prints a table of the numbers. |
@@ -125,7 +127,7 @@ The `browsers` test needs Firefox and `geckodriver`, and WebKitGTK's `WebKitWebD
 
 - [ ] Check it on the computers you'll present with. Open the game, go to **Settings → Test this computer**, and copy the result. Do this on a school laptop, in Safari on a Mac or iPad, and in Edge on Windows. If one says Choppy, try **Use Low graphics** and test again. The test computer that built this has no graphics chip, so these real-computer checks haven't been done yet.
 - [ ] Click each link on the Sources screen once to make sure it still opens. The links (`AI.SOURCES` in `js/content.js`) were found with a web search on December 13, 2026, because the government sites couldn't be opened from the computer this was built on. If you open them on a later day, change the "Links checked" date to that day.
-- [ ] The University Square elevator Braille and chime spot is based on an audit item marked "[Verify]". Confirm it, or change that spot.
-- [ ] Check that every University Square spot tagged "From my real audit" matches the audit.
+- [ ] The apartment elevator Braille and chime spot is based on an audit item marked "[Verify]". Confirm it, or change that spot.
+- [ ] Check that every apartment spot tagged "From my real audit" matches the audit.
 
-Fix costs are simplified game estimates to balance the budget, not real quotes.
+Fix costs are simplified game estimates, not real quotes.
