@@ -30,6 +30,63 @@ const { launch, openGame, suite } = require("./lib");
     T.check(`${loc}: loads in under 1.5 s`, r.loadMs < 1500, r.loadMs + " ms");
     T.check(`${loc}: both visitors, with and without fixes, and all 5 wrap-up screens`, r.screens && r.sources, r);
   }
+  // People: every kind builds, stays within the triangle budget, draws from the shared palette
+  // (so the ones who stand still merge into the scenery), and gets a little life.
+  const ppl = await page.evaluate(() => {
+    const out = { bad: [], maxTris: 0, kinds: 0, heavy: [] };
+    for (const kind of AI.people.KINDS) {
+      for (const seed of ["a", "b", "c"]) {
+        try {
+          const g = AI.buildPerson({ kind, seed: kind + seed });
+          out.kinds++;
+          g.traverse((m) => {
+            if (!m.isMesh) return;
+            const r = m.geometry.boundingSphere.radius;
+            if (!(r > 0 && isFinite(r))) out.bad.push(kind + seed + " bounds");
+            if (m.material !== AI.people.palette().mat) out.bad.push(kind + seed + " material");
+          });
+          out.maxTris = Math.max(out.maxTris, g.userData.tris);
+          if (g.userData.tris > 2400) out.heavy.push(kind + seed + ":" + g.userData.tris);
+        } catch (e) {
+          out.bad.push(kind + seed + " " + e.message);
+        }
+      }
+    }
+    for (const aid of ["cane", "rollator", "bag"]) AI.buildPerson({ kind: "elder", aid, seed: "aid" + aid });
+    out.rows = AI.people.stats();
+    return out;
+  });
+  T.check(`people: ${ppl.kinds} looks build with no errors (most triangles in one person: ${ppl.maxTris})`, ppl.bad.length === 0 && ppl.kinds === 3 * (await page.evaluate(() => AI.people.KINDS.length)), ppl.bad);
+  T.check("people: every person is under 2,400 triangles", ppl.heavy.length === 0, ppl.heavy);
+  T.check("people: the shared palette has room to spare", ppl.rows.colours < ppl.rows.capacity * 0.6, ppl.rows);
+  for (const loc of ["university", "zoo", "museum"]) {
+    const r = await page.evaluate((loc) => {
+      AI.debug.startP1(loc);
+      const W = AI.engine.world, mat = AI.people.palette().mat;
+      let merged = 0, own = 0, tris = 0;
+      W.root.traverse((o) => {
+        if (!o.isMesh || o.material !== mat) return;
+        const t = o.geometry.index.count / 3;
+        if (o.matrixAutoUpdate === false) { merged++; tris += t; } else own++;
+      });
+      const named = W.named.friend3D;
+      return { merged, own, heroes: (W._idlers || []).length, tris, hiddenFriend: loc === "university" ? !!named && named.visible === false : true };
+    }, loc);
+    T.check(`${loc}: people use at most 2 merged meshes plus 3 per moving person`, r.merged <= 2 && r.own <= 3 * r.heroes && r.heroes <= 5 && r.hiddenFriend, r);
+  }
+  const idle = await page.evaluate(() => {
+    AI.debug.startP1("museum");
+    const E = AI.engine, st = E.world._idlers[0];
+    let moved = false;
+    for (let i = 0; i < 60 * 12; i++) { E.simulate(1 / 60); if (Math.abs(st.u.pivot.rotation.y) > 0.05) moved = true; }
+    AI.setSetting("reduceMotion", true);
+    E.simulate(0.5);
+    const still = st.u.pivot.rotation.y === 0 && st.u.rig.rotation.z === 0 && st.u.eyes.scale.y === 1;
+    AI.setSetting("reduceMotion", false);
+    return { moved, still };
+  });
+  T.check("people: they turn their heads now and then, and hold still with Reduce motion on", idle.moved && idle.still, idle);
+
   // Every online source has an exact https link and the date the links were checked.
   const src = await page.evaluate(() => {
     AI.debug.ACTS.sources();

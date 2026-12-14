@@ -329,6 +329,7 @@
         this.world.dispose();
       }
       const W = new World({ doorInit });
+      W.place = loc.id;
       loc.build(W, ctx.fixes || {}, ctx);
       W.finish();
       this.world = W;

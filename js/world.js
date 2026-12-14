@@ -630,34 +630,15 @@
       if (o.sill) B(a0 - 0.05, b0 - 0.06, a1 + 0.05, b0, o.sill, 0, 0.1);
     }
 
-    // A simple standing person. They face +z when rotY is 0.
+    // A person who faces +z when rotY is 0 (see js/people.js for the look and the options).
+    // Someone with a name can be moved or hidden by the game, so they stay a Group. Everyone
+    // else is built when the place is finished and merged into the static scenery.
     person(x, z, rotY = 0, o = {}) {
-      const g = new THREE.Group();
-      const skin = AI.mat(o.skin || "#a8714f", { rough: 0.7 });
-      const shirt = AI.mat(o.shirt || "#3f7f5a", { rough: 0.9 });
-      const pants = AI.mat(o.pants || "#2f3542", { rough: 0.9 });
-      const hair = AI.mat(o.hair || "#2b1d14", { rough: 0.9 });
-      const add = (geo, m, px, py, pz) => {
-        const mesh = new THREE.Mesh(geo, m);
-        mesh.position.set(px, py, pz);
-        mesh.castShadow = true;
-        g.add(mesh);
-        return mesh;
-      };
-      add(new THREE.CylinderGeometry(0.075, 0.07, 0.85, 10), pants, -0.1, 0.425, 0);
-      add(new THREE.CylinderGeometry(0.075, 0.07, 0.85, 10), pants, 0.1, 0.425, 0);
-      add(new THREE.CylinderGeometry(0.2, 0.17, 0.62, 14), shirt, 0, 1.15, 0);
-      add(new THREE.SphereGeometry(0.2, 14, 10), shirt, 0, 1.43, 0).scale.set(1, 0.45, 0.8);
-      add(new THREE.CylinderGeometry(0.055, 0.05, 0.62, 8), shirt, -0.25, 1.12, 0);
-      add(new THREE.CylinderGeometry(0.055, 0.05, 0.62, 8), shirt, 0.25, 1.12, 0);
-      add(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 8), skin, 0, 1.52, 0);
-      add(new THREE.SphereGeometry(0.115, 16, 12), skin, 0, 1.66, 0.01);
-      add(new THREE.SphereGeometry(0.12, 16, 12), hair, 0, 1.7, -0.02).scale.set(1, 0.85, 1);
-      add(new THREE.BoxGeometry(0.12, 0.06, 0.22), AI.mat("#222", { rough: 0.6 }), -0.1, 0.03, 0.04);
-      add(new THREE.BoxGeometry(0.12, 0.06, 0.22), AI.mat("#222", { rough: 0.6 }), 0.1, 0.03, 0.04);
-      g.position.set(x, o.y || 0, z);
-      g.rotation.y = rotY;
-      if (!o.name && !o.hide) return this.flatten(g); // someone who just stands there
+      if (!o.name && !o.hide) {
+        AI.people.queue(this, x, z, rotY, o);
+        return;
+      }
+      const g = AI.people.add(this, x, z, rotY, o);
       if (o.hide) g.visible = false;
       this.root.add(g);
       if (o.name) this.named[o.name] = g;
@@ -711,6 +692,7 @@
 
     // ------------------------------------------------------------ finish
     finish() {
+      AI.people.settle(this); // people who just stand there join the static batches
       for (const [m, lists] of this.statics) {
         for (const key of ["shadow", "noshadow"]) {
           const list = lists[key];
