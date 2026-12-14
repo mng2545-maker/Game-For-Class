@@ -13,57 +13,48 @@
   const LEAVE_IT = { id: "none", label: "Leave it as it is", cost: 0, works: false };
 
   // ------------------------------------------------------------------ helpers
+  // A sea lion built from a dozen small ovals, joined into one shape (so it costs one draw call, or none when it
+  // just lies there). swim: head low in the water.
   function sealion(W, x, y, z, rot, swim) {
-    const g = new THREE.Group();
-    const m = AI.mat("#3b3029", { rough: 0.28 });
-    const add = (geo, px, py, pz, sx, sy, sz, rx) => {
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.set(px, py, pz);
-      mesh.scale.set(sx, sy, sz);
-      if (rx) mesh.rotation.x = rx;
-      mesh.castShadow = true;
-      g.add(mesh);
-    };
-    const sph = new THREE.SphereGeometry(0.3, 16, 12);
-    add(sph, 0, 0.26, 0, 1.15, 0.9, 2.6);
-    add(sph, 0, swim ? 0.38 : 0.62, 0.62, 0.75, swim ? 0.8 : 1.5, 0.8, swim ? 0 : -0.5);
-    add(sph, 0, swim ? 0.45 : 0.95, swim ? 0.95 : 0.8, 0.5, 0.45, 0.8);
-    add(sph, 0.32, 0.12, 0.3, 0.6, 0.12, 0.9);
-    add(sph, -0.32, 0.12, 0.3, 0.6, 0.12, 0.9);
-    add(sph, 0, 0.12, -0.85, 0.9, 0.12, 0.6);
-    g.position.set(x, y, z);
-    g.rotation.y = rot;
-    W.root.add(g);
-    return g;
+    const D = AI.decor, T = D.T, parts = [];
+    const add = (px, py, pz, sx, sy, sz, color, rx = 0, ry = 0, rz = 0, seg = [10, 7]) => parts.push(D.paint(D.xf(T.sph(seg[0], seg[1]), px, py, pz, sx, sy, sz, rx, ry, rz), color));
+    add(0, 0.3, 0, 0.3, 0.27, 0.78, "woodDk");
+    add(0, 0.21, -0.72, 0.2, 0.17, 0.44, "woodDk");
+    add(0, swim ? 0.4 : 0.58, 0.5, 0.17, swim ? 0.2 : 0.3, 0.22, "trunk", swim ? -0.9 : -0.35);
+    add(0, swim ? 0.5 : 0.88, swim ? 0.9 : 0.68, 0.14, 0.13, 0.2, "trunk");
+    add(0, swim ? 0.46 : 0.82, swim ? 1.12 : 0.9, 0.07, 0.065, 0.14, "trunk");
+    add(0, swim ? 0.46 : 0.82, swim ? 1.26 : 1.03, 0.035, 0.03, 0.03, "black", 0, 0, 0, [6, 4]);
+    for (const s of [-1, 1]) {
+      add(s * 0.075, swim ? 0.56 : 0.94, swim ? 1.02 : 0.8, 0.022, 0.022, 0.022, "black", 0, 0, 0, [6, 4]);
+      add(s * 0.34, 0.12, 0.38, 0.25, 0.04, 0.11, "blackSoft", 0, s * 0.5, s * -0.3);
+      add(s * 0.15, 0.08, -1.05, 0.2, 0.035, 0.15, "blackSoft", 0, s * -0.4, 0);
+    }
+    const geo = D.mergeG(parts);
+    const mat = AI.mat("palette", { rough: 0.3 });
+    if (!swim) {
+      geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(1, 1, 1)));
+      W.addGeom(geo, mat, { worldUV: false });
+      return null;
+    }
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = rot;
+    mesh.castShadow = true;
+    W.root.add(mesh);
+    return mesh;
   }
 
-  function rock(W, x, y, z, s, sy = 0.6, color = "#7d7468") {
-    const g = new THREE.IcosahedronGeometry(s, 1);
-    g.scale(1, sy, 0.85);
-    g.rotateY((x * 7.3 + z * 3.1) % PI);
-    g.translate(x, y, z);
-    W.addGeom(g, AI.mat(color, { rough: 0.95 }), { worldUV: false });
+  function rock(W, x, y, z, s, sy = 0.6, color) {
+    W.rockX(x, y, z, s, sy, color && color !== "#7d7468" ? "#bdb2a2" : undefined);
   }
 
   // An iron fence with pickets, along x (axis "x") or z.
   function fence(W, axis, c, a0, a1, h = 1.8) {
-    const m = AI.mat("#23272b", { rough: 0.5, metal: 0.5 });
-    const bar = (a, b, y0, y1) => (axis === "x" ? W.box(a, y0, c - 0.03, b, y1, c + 0.03, m, { solid: false }) : W.box(c - 0.03, y0, a, c + 0.03, y1, b, m, { solid: false }));
-    bar(a0, a1, 0.12, 0.17);
-    bar(a0, a1, h - 0.12, h - 0.07);
-    for (let a = a0; a <= a1 + 1e-6; a += 0.16) bar(a - 0.012, a + 0.012, 0, h);
-    for (let a = a0; a <= a1 + 1e-6; a += 2.4) bar(a - 0.05, a + 0.05, 0, h + 0.1);
-    if (axis === "x") W.solid(a0, 0, c - 0.06, a1, h, c + 0.06);
-    else W.solid(c - 0.06, 0, a0, c + 0.06, h, a1);
+    W.fenceX(axis, c, a0, a1, h);
   }
 
   function flowerBed(W, x0, z0, x1, z1, y = 0) {
-    W.box(x0, y, z0, x1, y + 0.35, z1, "limestone");
-    W.box(x0 + 0.08, y + 0.35, z0 + 0.08, x1 - 0.08, y + 0.37, z1 - 0.08, "mulch", { solid: false });
-    const colors = ["#c2486b", "#e0a526", "#7a4fa3", "#d8583c", "#3d6630"];
-    let k = 0;
-    for (let x = x0 + 0.45; x < x1 - 0.3; x += 0.8)
-      for (let z = z0 + 0.45; z < z1 - 0.3; z += 0.8) W.shrub(x, z, 0.65, y + 0.3, colors[k++ % colors.length]);
+    W.flowerbedX(x0, z0, x1, z1, y);
   }
 
   // ------------------------------------------------------------------ the place
@@ -99,7 +90,7 @@
       W.floor(1.2, 32, 120, 35, 0.01, "sidewalk");
       W.ramp(-1.2, 32.6, 1.2, 34.4, "z", -0.14, 0.01, "sidewalkNew");
       W.floor(-1.2, 34.4, 1.2, 35, 0.01, "sidewalk");
-      for (let x = -60; x <= 60; x += 9) W.tree(x + 3, 40 + ((x * 13) % 7), 1.25);
+      for (let x = -60; x <= 60; x += 9) W.treeX(x + 3, 40 + ((x * 13) % 7), 1.25, 0, { lod: 1 });
 
       // the hill: grass slope up to the terrace, which has the sea lion pool cut into it
       W.ramp(-70, -26, 60, -16, "z", T, 0, "grass");
@@ -131,11 +122,28 @@
 
       // ---- entrance plaza
       W.floor(-22, -6, 22, 16, 0.01, "pavers");
+      // a compass inlaid in the paving in front of the gate (flat, a few millimeters high)
+      W.ring(0, 0.0135, 12.5, 3.2, 3.4, "stoneLt");
+      W.ring(0, 0.0135, 12.5, 2.55, 2.65, "brick");
+      W.ring(0, 0.0135, 12.5, 0, 0.6, "brick");
+      W.ring(0, 0.0145, 12.5, 0.6, 0.78, "stoneLt");
+      W.pb(-0.1, 0.01, 9.4, 0.1, 0.0135, 15.6, "stoneLt", { shadow: false });
+      W.pb(-3.1, 0.01, 12.4, 3.1, 0.0135, 12.6, "stoneLt", { shadow: false });
+      for (const a of [PI / 4, -PI / 4]) W.pb(-2.2, 0.01, 12.43, 2.2, 0.0138, 12.57, "brick", { shadow: false, ry: a, rx: 0 });
       // main gate: two stone piers and a beam with the name on it
-      W.box(-7.2, 0.01, 7.3, -4.5, 5.0, 8.7, "limestone");
-      W.box(4.5, 0.01, 7.3, 7.2, 5.0, 8.7, "limestone");
-      W.box(-7.4, 4.1, 7.2, 7.4, 5.5, 8.8, "limestone");
+      W.box(-7.2, 0.01, 7.3, -4.5, 5.0, 8.7, "ashlar");
+      W.box(4.5, 0.01, 7.3, 7.2, 5.0, 8.7, "ashlar");
+      W.box(-7.4, 4.1, 7.2, 7.4, 5.5, 8.8, "ashlar");
       W.box(-7.6, 5.5, 7.1, 7.6, 5.7, 8.9, "#8e8576", { solid: false });
+      for (const sx of [-1, 1]) {
+        const a = sx * 5.85, b = sx * 6.7;
+        W.pb(Math.min(a - 1.5, a + 1.5), 0.01, 7.2, Math.max(a - 1.5, a + 1.5), 0.45, 8.8, "stoneDk"); // plinth
+        W.pb(a - 1.5, 3.9, 7.2, a + 1.5, 4.1, 8.8, "stoneLt"); // string course under the beam
+        W.flagpole(b, 5.7, 8.0, 3.4, sx < 0 ? "bannerGreen" : "bannerTeal", sx < 0 ? 0 : PI);
+        W.banner(sx * 6.45, 3.95, 8.78, 0.6, 1.2, 0, sx < 0 ? "bannerGreen" : "bannerBlue", "bannerYellow");
+        W.pot(sx * 3.4, 0.01, 9.6, 1.1, "topiary");
+        W.pot(sx * 8.0, 0.01, 9.6, 1.1, "topiary");
+      }
       W.sign(0, 4.8, 8.82, 8.4, 0.95, 0, { bg: "#1f3d2d", fg: "#f4efe2", lines: [{ text: "RIVERBEND ZOO", size: 0.56, bold: true }] }, { depth: 0.03 });
       W.sign(0, 4.8, 7.18, 6.0, 0.7, PI, { bg: "#1f3d2d", fg: "#f4efe2", lines: [{ text: "Thanks for visiting!", size: 0.5 }] }, { depth: 0.03 });
       for (const x of [-5.85, 5.85]) W.sign(x, 2.6, 8.72, 1.6, 0.6, 0, { bg: "#f4efe2", fg: "#1f3d2d", border: "#1f3d2d", lines: [{ text: "Free admission", size: 0.36, bold: true }] });
@@ -146,12 +154,27 @@
       flowerBed(W, -19, 10, -10, 13);
       flowerBed(W, 10, 10, 19, 13);
       flowerBed(W, -18, 1, -9, 4);
-      for (const [x, z] of [[-20.5, 14.2], [20.5, 14.2], [-14, -2.5], [14, -2.5], [-19, 5.5], [19, 5.5]]) W.tree(x, z, 1.15, 0.01);
-      for (const x of [-14, 14]) W.lamp(x, 15, 0.01, { h: 4.2, mat: "#1f2326" });
+      // bronze animals on plinths in the beds, and a few penguins
+      W.plinth(-14.5, 0.42, 11.5, 1.1, 0.55);
+      W.elephant(-14.5, 0.97, 11.5, 0.2, 1.15);
+      W.plinth(14.5, 0.42, 11.5, 1.1, 0.55);
+      W.giraffe(14.5, 0.97, 11.5, -0.25, 1.0);
+      W.penguin(-15.6, 0.42, 2.6, 0.5, 1.2);
+      W.penguin(-14.6, 0.42, 3.0, -0.2, 1.0);
+      W.penguin(-13.6, 0.42, 2.4, 0.9, 1.3);
+      for (const [x, z] of [[-20.5, 14.2], [20.5, 14.2], [-14, -2.5], [14, -2.5], [-19, 5.5], [19, 5.5]]) W.treeX(x, z, 1.15, 0.01);
+      for (const x of [-14, 14]) W.lampX(x, 15, 0.01, { h: 4.2 });
       W.bench(-12, 6.2, 0, 0.01);
       W.bench(12, 6.2, 0, 0.01);
-      W.cyl(-9.6, 0.01, 6.0, 0.28, 0.95, "#2f4a3a", { seg: 12 });
-      W.cyl(9.6, 0.01, 6.0, 0.28, 0.95, "#2f4a3a", { seg: 12 });
+      W.binX(-9.6, 6.0, 0.01, { rot: 1.57 });
+      W.binX(9.6, 6.0, 0.01, { color: "bannerBlue", stripe: "cream", rot: -1.57 });
+      // a teaching board by the penguin bed, and a pond on each lawn beside the plaza
+      W.signPost(-11.2, 0.01, 0.4, 1.3, 0.5, 0, "woodDk");
+      W.sign(-11.2, 0.01 + 0.95 + 0.25, 0.4, 1.3, 0.5, 0, { bg: "#f1ead6", fg: "#1f3d2d", border: "#1f3d2d", lines: [{ text: "Penguin Corner", size: 0.2, bold: true }, { text: "Made of bronze. They never need fish.", size: 0.1 }] }, { backing: false });
+      W.pondX(-31, 3, 4.4, 0);
+      W.pondX(31, -1, 3.6, 0);
+      W.treeX(-27, 8.5, 1.2, 0, { kind: "maple" });
+      W.treeX(27.5, 5, 1.1, 0, { kind: "oak" });
 
       // ---- the zoo map (low contrast unless fixed)
       for (const x of [4.75, 6.25]) W.cyl(x, 0.01, 2.0, 0.05, 2.15, "#4f5b4c", { seg: 8 });
@@ -182,13 +205,13 @@
       W.lamp(poleAt[0], poleAt[1], 0.01, { h: 4.6, mat: "#a29f98", band: fixes.zoopole === "band" ? AI.mat("#ffd21f", { rough: 0.5 }) : null });
       if (fixes.zoopole === "band") W.cyl(poleAt[0], 1.6, poleAt[1], 0.1, 0.25, AI.mat("#ffd21f", { rough: 0.5 }), { seg: 10, solid: false });
       for (const z of [-7, -13]) {
-        W.lamp(-3.4, z, 0, { h: 4.2, mat: "#1f2326" });
-        W.shrub(3.6, z + 1.2, 1.1);
-        W.shrub(-3.6, z - 1.8, 1.0);
+        W.lampX(-3.4, z, 0, { h: 4.2 });
+        W.shrubX(3.6, z + 1.2, 1.1);
+        W.shrubX(-3.6, z - 1.8, 1.0);
       }
-      W.tree(-7, -10, 1.3);
-      W.tree(8.5, -11, 1.2);
-      W.tree(-11, -3, 1.1);
+      W.treeX(-7, -10, 1.3);
+      W.treeX(8.5, -11, 1.2);
+      W.treeX(-11, -3, 1.1);
       // the steep part of the main path (1:10)
       W.ramp(-2.5, -26, 2.5, -16, "z", T + 0.01, 0.01, "sidewalk");
       W.ramp(-2.7, -26, -2.5, -16, "z", T + 0.09, 0.09, "curb");
@@ -214,11 +237,11 @@
       if (fixes.zooslope === "path") W.box(6.5, T - 0.3, -26.15, 32, T + 0.04, -26, "limestone", { solid: false });
       for (const [x, z] of [[-6, -29], [4, -29], [-6, -48], [4, -48.5]]) {
         W.box(x - 0.9, T, z - 0.9, x + 0.9, T + 0.5, z + 0.9, "limestone");
-        W.tree(x, z, 1.05, T + 0.5);
+        W.treeX(x, z, 1.05, T + 0.5);
       }
       W.bench(-1, -30.2, 0, T + 0.01);
       W.bench(-8.6, -40, PI / 2, T + 0.01);
-      W.lamp(-0.5, -38, T + 0.01, { h: 4.2, mat: "#1f2326" });
+      W.lampX(-0.5, -38, T + 0.01, { h: 4.2 });
       // snack stand
       W.box(-6, T, -46.5, -1.5, T + 2.4, -43.8, "paintSage");
       W.box(-6.3, T + 2.4, -47, -1.2, T + 2.55, -43.2, "#5a3a2a", { solid: false });
@@ -228,23 +251,31 @@
       W.person(-3.3, -43.1, PI, { shirt: "#2f6d8c", pants: "#3b3b3b", y: T + 0.01 });
       W.person(-5.0, -41.9, PI, { shirt: "#d0a03a", hair: "#7a5230", y: T + 0.01 });
       W.sign(4.2, T + 1.9, -31.2, 1.8, 0.5, 0, { bg: "#0f3b2a", fg: "#fff", lines: [{ text: "Sea Lions →", size: 0.5, bold: true }] });
+      W.signPost(11.2, T + 0.01, -30.6, 1.5, 0.8, 0, "woodDk");
+      W.sign(11.2, T + 0.01 + 0.95 + 0.4, -30.6, 1.5, 0.8, 0, { bg: "#f1ead6", fg: "#1f3d2d", border: "#1f3d2d", lines: [{ text: "Meet the Sea Lions", size: 0.17, bold: true }, { text: "They bark to talk to each other.", size: 0.09 }, { text: "Feeding talks: ask at the snack stand.", size: 0.09 }] }, { backing: false });
       W.cyl(4.2, T, -31.25, 0.05, 1.65, "#2d3033", { seg: 8 });
       W.sign(-7.6, T + 1.9, -31.2, 1.8, 0.5, 0, { bg: "#0f3b2a", fg: "#fff", lines: [{ text: "← Restrooms", size: 0.5, bold: true }] });
       W.cyl(-7.6, T, -31.25, 0.05, 1.65, "#2d3033", { seg: 8 });
 
       // ---- sea lion pool
       W.floor(14, -48, 32, -28, -0.6, "#2c5560", { thick: 0.4 });
-      W.box(14, -0.6, -48, 14.3, T, -28, "#6b6258");
-      W.box(31.7, -0.6, -48, 32, T, -28, "#6b6258");
-      W.box(14, -0.6, -28.3, 32, T, -28, "#6b6258");
-      W.box(14, -0.6, -48, 32, T, -47.7, "#6b6258");
+      W.box(14, -0.6, -48, 14.3, T, -28, "ashlar");
+      W.box(31.7, -0.6, -48, 32, T, -28, "ashlar");
+      W.box(14, -0.6, -28.3, 32, T, -28, "ashlar");
+      W.box(14, -0.6, -48, 32, T, -47.7, "ashlar");
       W.box(14.3, -0.6, -47.7, 31.7, 0.35, -28.3, AI.mat("water", { opacity: 0.82 }), { solid: false, shadow: false });
-      W.box(31.7, T, -48, 34, 4.8, -28, "#7a6f62");
+      W.box(31.7, T, -48, 34, 4.8, -28, "rockface");
       for (const [x, z, s, sy] of [[31, -31, 2.2, 1.6], [31, -38, 2.6, 1.9], [31, -45, 2.0, 1.4], [24, -38, 1.8, 0.55], [20, -44.5, 1.4, 0.45], [27.5, -30.5, 1.2, 0.5]])
         rock(W, x, 0.1, z, s, sy);
+      // a waterfall down the rock backdrop between the big boulders, with reeds and boulders along the pool edge
+      W.waterfallX(31.7, -34.3, 2.2, 4.55, 0.35);
+      W.rockX(31.5, 2.0, -32.4, 0.75, 0.6);
+      W.rockX(31.5, 2.9, -36.3, 0.85, 0.55);
+      W.rockX(31.4, 1.2, -35.9, 0.6, 0.6);
+      for (const [x, z] of [[15.6, -29.6], [15.6, -46.4], [20, -29.4], [29, -29.4], [29.5, -46.6]]) W.reeds(x, z, 0.3, 8, 0.5);
       rock(W, 33.5, 4.6, -33, 2.4, 0.8, "#6d6458");
       rock(W, 33.5, 4.6, -42, 2.6, 0.7, "#6d6458");
-      for (const z of [-30, -36, -42, -47]) W.tree(37, z, 1.4, T);
+      for (const z of [-30, -36, -42, -47]) W.treeX(37, z, 1.4, T);
       sealion(W, 24, 0.65, -38, 0.6, false);
       sealion(W, 20.2, 0.5, -44.5, -1.2, false);
       const swimmers = [sealion(W, 22, 0.08, -33, 0, true), sealion(W, 26, 0.08, -42, 0, true)];
@@ -308,7 +339,7 @@
       W.sign(-9.95, T + 2.95, -35, 2.4, 0.4, PI / 2, { bg: "#2d2a26", fg: "#e9e1cf", lines: [{ text: "ZOO RAILROAD", size: 0.55, bold: true }] }, { backing: false });
       W.area(-16.2, -37, -9.8, -33, lit ? { hemi: 0.55, exposure: 1.1, sun: 1, lux: 320, amb: "tunnel" } : { hemi: 0.1, exposure: 1.2, sun: 1, lux: 35, amb: "tunnel" });
       // a hedge along the hilltop west of the railroad, so the path goes through the underpass
-      W.hedge(-60, -27.4, -16, -26.6, 1.2, T);
+      W.hedgeX(-60, -27.4, -16, -26.6, 1.2, T);
 
       // ---- west side: the gravel path and the restroom building
       W.floor(-17.5, -36.5, -16, -33.5, T + 0.012, "concrete");
@@ -318,8 +349,8 @@
       W.box(-24.4, T, -36.62, -17.5, T + 0.06, -36.5, "#6d5a45", { solid: false });
       W.box(-24.4, T, -33.5, -17.5, T + 0.06, -33.38, "#6d5a45", { solid: false });
       W.floor(-26, -37, -24.4, -33, T + 0.012, "concrete");
-      for (const [x, z] of [[-20, -30], [-22, -41], [-40, -30], [-42, -44], [-30, -46], [-19, -48], [-48, -36]]) W.tree(x, z, 1.25, T);
-      W.lamp(-21, -32.6, T, { h: 4, mat: "#1f2326" });
+      for (const [x, z] of [[-20, -30], [-22, -41], [-40, -30], [-42, -44], [-30, -46], [-19, -48], [-48, -36]]) W.treeX(x, z, 1.25, T);
+      W.lampX(-21, -32.6, T, { h: 4 });
 
       // restroom building
       W.room(-36, -40, -26, -30, {
@@ -357,6 +388,20 @@
       W.person(-8.8, -2.2, -0.6, { shirt: "#e07b39", hair: "#1c1c1c" });
       W.person(-8.2, -2.6, -0.9, { shirt: "#5b8bd9", pants: "#4b3b2f", hair: "#8a5a2b" });
       W.person(9.5, -31.5, -0.8, { shirt: "#b03a2e", y: T + 0.01 });
+
+      // ---- picnic spot beside the snack stand's terrace, and tufts of tall grass
+      W.picnic(8.6, -45.6, T + 0.01, 0, true);
+      W.picnic(12.0, -46.6, T + 0.01, 0.5, false);
+      W.binX(5.8, -45.6, T + 0.01, { rot: 1.57 });
+      W.binX(-0.3, -43.4, T + 0.01, { color: "bannerBlue", rot: 0 });
+      for (const sx of [-1, 1]) W.tufts(sx * 2.7, -15.6, sx * 4.3, -6.3, 12, 0.01, { s: 1.1 });
+      for (let b = -25; b < -16; b += 1.3) {
+        const hy = (T * (-16 - (b + 0.65))) / 10 + 0.02;
+        W.tufts(-44, b, -4.5, b + 1.3, 5, hy);
+        W.tufts(4.5, b, 44, b + 1.3, 5, hy);
+      }
+      W.tufts(22.5, -14, 40, 14, 40, 0);
+      W.tufts(-40, -14, -22.5, 14, 40, 0);
 
       // keep everyone inside the grounds
       W.solid(-60, -1, -80, -59.5, 8, 36);

@@ -6,6 +6,7 @@
 
   const DOOR30 = { x: -2.5, z: -6 };
   const DOOR36 = { x: 2.5, z: -6 };
+  const PI = Math.PI;
   const doorWidth = (fixes) => (fixes.p_door30 === "widen" ? 36 : fixes.p_door30 === "hinges" ? 32 : 30) * IN;
 
   AI.LOCATIONS.practice = {
@@ -49,6 +50,47 @@
       W.box(-6.7, 0, -1.5, -5.9, 0.75, 1.5, "woodDark");
       W.box(-6.8, 0.75, -1.6, -5.8, 0.8, 1.6, "wood", { solid: false });
       W.sign(0, 1.7, 5.88, 3.2, 0.9, Math.PI, { bg: "#16324f", fg: "#ffffff", lines: [{ text: "CHEC Practice Room", size: 0.32, bold: true }, { text: "Measure it. Try it. Then decide.", size: 0.2 }] });
+
+      // dressing for the main room: a floor border, a painted lower wall with a chair rail, a ceiling molding,
+      // posters, plants and a few things on the table. Everything here is flat or small and not solid.
+      {
+        const x0 = -6.9, x1 = 6.9, z0 = -5.9, z1 = 5.9, bw = 0.3;
+        W.pb(x0, 0.001, z0, x1, 0.005, z0 + bw, "navy", { shadow: false });
+        W.pb(x0, 0.001, z1 - bw, x1, 0.005, z1, "navy", { shadow: false });
+        W.pb(x0, 0.001, z0 + bw, x0 + bw, 0.005, z1 - bw, "navy", { shadow: false });
+        W.pb(x1 - bw, 0.001, z0 + bw, x1, 0.005, z1 - bw, "navy", { shadow: false });
+        W.pb(x0 + bw, 0.003, z0 + bw, x1 - bw, 0.006, z0 + bw + 0.03, "gold", { shadow: false });
+        W.pb(x0 + bw, 0.003, z1 - bw - 0.03, x1 - bw, 0.006, z1 - bw, "gold", { shadow: false });
+        W.pb(x0 + bw, 0.003, z0 + bw, x0 + bw + 0.03, 0.006, z1 - bw, "gold", { shadow: false });
+        W.pb(x1 - bw - 0.03, 0.003, z0 + bw, x1 - bw, 0.006, z1 - bw, "gold", { shadow: false });
+        const doors = [[DOOR30.x - 0.62, DOOR30.x + 0.62], [DOOR36.x - 0.62, DOOR36.x + 0.62]];
+        const dado = (axis, c, a0, a1, side, gaps) => {
+          W.band(axis, c, a0, a1, 0.1, 0.95, 0.02, side, "slate", { shadow: false, gaps });
+          W.band(axis, c, a0, a1, 0.95, 1.0, 0.045, side, "cream", { shadow: false, gaps });
+          W.band(axis, c, a0, a1, 2.88, 3.0, 0.06, side, "cream", { shadow: false, gaps });
+        };
+        dado("x", z0, x0, x1, 1, doors);
+        dado("x", z1, x0, x1, -1);
+        dado("z", x0, z0, z1, 1);
+        dado("z", x1, z0, z1, -1);
+        // posters (a bit above the chair rail), a clock, and plants in two corners
+        W.posterX(-5.4, 1.75, z0, 0, 0);
+        W.posterX(-4.3, 1.7, z1, PI, 1);
+        W.posterX(4.3, 1.7, z1, PI, 2);
+        W.posterX(x0, 1.7, -3.9, PI / 2, 3);
+        W.posterX(x0, 1.9, 3.9, PI / 2, 0);
+        W.posterX(x1, 1.75, -4.75, -PI / 2, 1, 0.8, 1.05);
+        W.clockX(-0.0, 2.45, z0 + 0.0);
+        W.pot(-6.35, 0, 5.2, 1.5, "palm");
+        W.pot(6.35, 0, -5.2, 1.5, "flowers");
+        W.pot(-6.35, 0, -5.2, 1.3, "shrub");
+        // the table: a clipboard, a coiled yellow tape measure and a mug
+        W.pb(-6.55, 0.8, -0.8, -6.15, 0.815, -0.35, "woodLt", { shadow: false });
+        W.pb(-6.5, 0.815, -0.75, -6.2, 0.82, -0.4, "white", { shadow: false });
+        W.pc(-6.3, 0.8, 0.35, 0.07, 0.035, "fYellow", { seg: 12, shadow: false });
+        W.pc(-6.3, 0.835, 0.35, 0.05, 0.01, "steel", { seg: 12, shadow: false, metal: true });
+        W.pc(-6.4, 0.8, 1.0, 0.04, 0.09, "bannerRed", { seg: 10, shadow: false });
+      }
 
       // light
       for (const [x, z] of [[-4, -3], [0, -3], [4, -3], [-4, 2], [0, 2], [4, 2]]) W.fixture(x, 3, z, { type: "panel", intensity: 9 });
