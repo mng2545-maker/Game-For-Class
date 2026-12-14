@@ -4,7 +4,7 @@ A first-person 3D browser game about accessibility, built for a class on the Ame
 
 ## How it works
 
-1. **CHEC 101.** A short lesson on why the Community Health Environment Checklist exists and how to use it. Then a practice room where you measure doorways, roll a wheelchair up two ramps and check the light in a dim hallway.
+1. **CHEC 101.** The game opens with a seven-scene, captioned, keyboard-operable animated intro (about 90 seconds, drawn entirely in code) that follows Maya and Rosa, lets players try a 30 vs 32 inch doorway, and respects Reduce motion; narration is optional, off by default, and can be skipped at any time. Then a short lesson on why the Community Health Environment Checklist exists and how to use it. Then a practice room where you measure doorways, roll a wheelchair up two ramps and check the light in a dim hallway.
 2. **Pick a place.**
    - **Maple Court Apartments**: based on my accessibility audit of a real building. Spots tagged "From my real audit" come from that audit.
    - **Riverbend Zoo**: the front gate, a steep hill, the sea lion overlook, a dark railroad underpass and a family restroom.
@@ -71,6 +71,9 @@ All sound is made in code. There are no sound files. You hear footsteps that cha
 | `js/loc-university.js` | Maple Court Apartments |
 | `js/loc-zoo.js` | Riverbend Zoo |
 | `js/loc-museum.js` | Hillcrest Art Museum |
+| `js/intro.js` | The animated, captioned CHEC 101 intro |
+| `js/people.js` | The visitors and other people: faces, hair, outfits and props |
+| `js/decor.js` | Scenery detail: trees, ponds, a waterfall, marble, mouldings and posters |
 | `js/pet.js` | The pet you earn, and how it follows you |
 | `js/measure.js` | Using the tape, laser, light meter and other tools on the thing itself |
 | `js/app.js` | Game flow: screens, inspection, repair bill, encounters, report, wrap-up, pause menu and settings |

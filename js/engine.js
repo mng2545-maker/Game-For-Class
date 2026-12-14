@@ -12,9 +12,9 @@
   // A manual wheelchair is about 26 inches wide; with hands on the rims
   // it needs about 31 inches, so a 30-inch door stops it and 32 inches fits.
   const MODES = {
-    walk: { label: "Walking", r: 0.25, eye: 1.62, speed: 4.2, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
-    chair: { label: "Wheelchair", r: 0.39, eye: 1.2, speed: 2.9, step: 0.0135, down: 0.0135, body: 1.35, maxSlope: 1 / 12 + 0.004 },
-    lowvision: { label: "Low vision", r: 0.25, eye: 1.58, speed: 3.1, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
+    walk: { label: "Walking", r: 0.25, eye: 1.62, speed: 3.7, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
+    chair: { label: "Wheelchair", r: 0.39, eye: 1.2, speed: 2.55, step: 0.0135, down: 0.0135, body: 1.35, maxSlope: 1 / 12 + 0.004 },
+    lowvision: { label: "Low vision", r: 0.25, eye: 1.58, speed: 2.75, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
   };
   AI.MODES = MODES;
 
