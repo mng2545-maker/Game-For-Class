@@ -440,14 +440,14 @@
   // A polished mirror: a silver gradient with a soft glare across it.
   function drawMirror(g, w, h) {
     const base = g.createLinearGradient(0, 0, w * 0.4, h);
-    base.addColorStop(0, "#d9e0e4");
-    base.addColorStop(0.5, "#aab6bd");
-    base.addColorStop(1, "#8a969d");
+    base.addColorStop(0, "#9fabb2");
+    base.addColorStop(0.5, "#77848c");
+    base.addColorStop(1, "#5d6a72");
     g.fillStyle = base;
     g.fillRect(0, 0, w, h);
     const glare = g.createLinearGradient(0, h, w, 0);
     glare.addColorStop(0.3, "rgba(255,255,255,0)");
-    glare.addColorStop(0.45, "rgba(255,255,255,0.5)");
+    glare.addColorStop(0.45, "rgba(255,255,255,0.28)");
     glare.addColorStop(0.6, "rgba(255,255,255,0)");
     g.fillStyle = glare;
     g.fillRect(0, 0, w, h);
