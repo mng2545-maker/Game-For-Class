@@ -21,6 +21,8 @@
 
   const tmpV = new THREE.Vector3();
   const nearList = [];
+  const PICK_REACH = 4; // how far (meters) you can click things
+  const MARKER_REACH = 6; // a "?" you can see can be clicked from a bit farther away
 
   // How far along a ray (origin o, unit direction d) it first enters box b, or null if it misses within maxD.
   function slabHit(o, d, b, maxD) {
@@ -351,6 +353,21 @@
       } catch (e) {
         /* compiling early is only an optimization */
       }
+      // ...and send the textures to the graphics card now, so the first look at somewhere new doesn't hitch
+      try {
+        const seen = new Set();
+        this.scene.traverse((o) => {
+          if (!o.material) return;
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+            for (const k of ["map", "emissiveMap", "normalMap", "bumpMap", "roughnessMap", "alphaMap"]) {
+              const t = m[k];
+              if (t && t.isTexture && !seen.has(t)) { seen.add(t); this.renderer.initTexture(t); }
+            }
+          }
+        });
+      } catch (e) {
+        /* uploading early is only an optimization */
+      }
       return W;
     }
 
@@ -669,7 +686,7 @@
       this.camera.getWorldPosition(o);
       if (ndc) d.set(ndc[0], ndc[1], 0.5).unproject(this.camera).sub(o).normalize();
       else this.camera.getWorldDirection(d);
-      const maxD = 4;
+      const maxD = PICK_REACH;
       const slab = (b) => slabHit(o, d, b, maxD);
       let best = null, bestT = maxD, bestScore = Infinity;
       for (const p of W.picks) {
@@ -683,17 +700,40 @@
           best = p;
         }
       }
+      // The "?" you can see is the thing to click. If the crosshair is on a marker that nothing hides, that
+      // spot wins, even through an open doorway, where the door's own click box would be in front of it.
+      let viaMarker = null;
+      if (this.markers.visible) {
+        let mT = MARKER_REACH;
+        for (const m of this.markers.children) {
+          const c = m.position, cx = c.x - o.x, cy = c.y - o.y, cz = c.z - o.z;
+          const tc = cx * d.x + cy * d.y + cz * d.z;
+          if (tc < 0.15 || tc >= mT) continue;
+          const off2 = cx * cx + cy * cy + cz * cz - tc * tc;
+          const rad = 0.2 + 0.03 * tc;
+          if (off2 > rad * rad) continue;
+          const sp = W.picks.find((q) => q.type === "spot" && q.id === m.userData.id && (!q.enabled || q.enabled()));
+          if (sp) { viaMarker = sp; mT = tc; }
+        }
+        if (viaMarker && !this._blocked(viaMarker, o, d, mT, true)) return viaMarker;
+      }
       if (!best) return null;
       // anything solid in front of it?
+      return this._blocked(best, o, d, bestT) ? null : best;
+    }
+
+    // Is something solid between the eye and a click target that is t meters away along the ray?
+    _blocked(best, o, d, bestT, throughGlass) {
+      const W = this.world;
       W.near(Math.min(o.x, o.x + d.x * bestT), Math.min(o.z, o.z + d.z * bestT), Math.max(o.x, o.x + d.x * bestT), Math.max(o.z, o.z + d.z * bestT), nearList);
       for (const s of nearList) {
-        if (!s.on || s.ramp || s.name === "railing") continue;
+        if (!s.on || s.ramp || s.name === "railing" || (throughGlass && s.glass)) continue;
         if (best.type === "door" && s.name && s.name.startsWith(best.id + ":")) continue;
         if (best.ignore && s.name && best.ignore.some((n) => s.name.startsWith(n))) continue;
-        const t = slab(s);
-        if (t != null && t > 0.02 && t < bestT - 0.06) return null;
+        const t = slabHit(o, d, s, bestT);
+        if (t != null && t > 0.02 && t < bestT - 0.06) return true;
       }
-      return best;
+      return false;
     }
 
     // Can you see this click target from where you stand, or is a wall or furniture in the way?

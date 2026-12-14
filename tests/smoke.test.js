@@ -52,7 +52,7 @@ const { launch, openGame, suite } = require("./lib");
       const views = L.spots.map((s) => (s.goto ? [s.goto[0], s.goto[1], s.goto[2] || 0] : [s.pos[0], s.pos[2] + 2, 0]));
       const changes = [];
       for (const [x, z, yaw] of views) {
-        E.teleport(x, z, yaw);
+        E.place(x, z, yaw);
         E.simulate(0.3);
         for (let i = 0; i < 4; i++) E.tick(1 / 60);
         const now = sig(), nowSet = new Set(now);
@@ -63,6 +63,33 @@ const { launch, openGame, suite } = require("./lib");
     }, loc);
     T.check(`${loc}: no objects appear or vanish after the place loads, at any of ${r.views} spots`, r.objects > 100 && r.changes.length === 0, r);
   }
+  // Walls that meet other walls must end back to back with them (or inside them), never flush with the
+  // face of another wall: two surfaces in the same plane facing the same way flicker as dotted lines.
+  const seams = await page.evaluate(() => {
+    const proto = AI.engine.world.constructor.prototype, origP = proto.wallPiece, origW = proto.wall;
+    let rec = null, id = 0, cur = 0;
+    proto.wall = function () { cur = ++id; return origW.apply(this, arguments); };
+    proto.wallPiece = function (axis, c, a0, a1, b0, b1, t) {
+      if (rec) { const h = t / 2; rec.push(axis === "x" ? { id: cur, x0: a0, x1: a1, z0: c - h, z1: c + h, y0: b0, y1: b1 } : { id: cur, x0: c - h, x1: c + h, z0: a0, z1: a1, y0: b0, y1: b1 }); }
+      return origP.apply(this, arguments);
+    };
+    const out = {};
+    try {
+      for (const loc of ["university", "zoo", "museum", "penthouse"]) {
+        rec = []; AI.debug.startP1(loc); const L = rec; rec = null;
+        const hits = [], ov = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+        for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+          const a = L[i], c = L[j];
+          if (a.id === c.id) continue;
+          for (const k of ["x0", "x1"]) if (Math.abs(a[k] - c[k]) < 0.004 && ov(a.y0, a.y1, c.y0, c.y1) * ov(a.z0, a.z1, c.z0, c.z1) > 0.02) hits.push(`${k}=${a[k].toFixed(2)} z ${Math.max(a.z0, c.z0).toFixed(2)}..${Math.min(a.z1, c.z1).toFixed(2)}`);
+          for (const k of ["z0", "z1"]) if (Math.abs(a[k] - c[k]) < 0.004 && ov(a.y0, a.y1, c.y0, c.y1) * ov(a.x0, a.x1, c.x0, c.x1) > 0.02) hits.push(`${k}=${a[k].toFixed(2)} x ${Math.max(a.x0, c.x0).toFixed(2)}..${Math.min(a.x1, c.x1).toFixed(2)}`);
+        }
+        out[loc] = hits.slice(0, 5);
+      }
+    } finally { proto.wall = origW; proto.wallPiece = origP; }
+    return out;
+  });
+  for (const loc of ["university", "zoo", "museum", "penthouse"]) T.check(`${loc}: no wall ends flush with another wall's face (it would show dotted lines)`, seams[loc].length === 0, seams[loc]);
   // The sun's shadow follows you in whole texels along the light's own axes, so shadows don't crawl.
   const snap = await page.evaluate(() => {
     const E = AI.engine;

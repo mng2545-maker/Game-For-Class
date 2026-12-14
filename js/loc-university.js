@@ -816,8 +816,8 @@
         for (let i = 0; i < 4; i++) W.box(2.1 + i * 0.32, 0.76, -18.9, 2.38 + i * 0.32, 0.76 + 0.16 + (i % 2) * 0.12, -18.5, "#b08a5c", { solid: false, name: "pkgTable_" + i });
       }
       // corridor to the elevator
-      W.wall("z", 1.9, -24, -18, 0, 2.8, 0.2, "paintWhite");
-      W.wall("z", 4.3, -24, -18, 0, 2.8, 0.2, "paintWhite");
+      W.wall("z", 1.9, -23.9, -18.1, 0, 2.8, 0.2, "paintWhite");
+      W.wall("z", 4.3, -23.9, -18.1, 0, 2.8, 0.2, "paintWhite");
       W.wall("x", -24, 1.8, 4.4, 0, 2.8, 0.2, "paintWhite", [{ a0: ELEV_X - 0.56, a1: ELEV_X + 0.56, b0: -0.1, b1: 2.25 }]);
       W.box(1.8, 2.8, -24, 4.4, 2.95, -18, "#efece6", { solid: false });
       W.fixture(3.1, 2.8, -21, { type: "panel", intensity: 6 });
@@ -826,8 +826,8 @@
       elevatorShaft(W, ELEV_X, -24, 1, fixes);
 
       // rear corridor to the emergency exit
-      W.wall("z", -5.1, -32, -18, 0, 2.8, 0.2, "paintWhite");
-      W.wall("z", -2.9, -32, -18, 0, 2.8, 0.2, "paintWhite");
+      W.wall("z", -5.1, -32, -18.1, 0, 2.8, 0.2, "paintWhite");
+      W.wall("z", -2.9, -32, -18.1, 0, 2.8, 0.2, "paintWhite");
       W.box(-5.2, 2.8, -32, -2.8, 2.95, -18, "#efece6", { solid: false });
       W.fixture(-4, 2.8, -22, { type: "panel", intensity: 5 });
       W.fixture(-4, 2.8, -29, { type: "panel", intensity: 5 });
@@ -873,8 +873,8 @@
       for (const [x, n] of northDoors) unitDoor(W, DX + x, H0, n, n, true, fixes);
       for (const [x, n] of southDoors) unitDoor(W, DX + x, H1, n, n, false, fixes);
       // elevator lobby on the 3rd floor
-      W.wall("z", DX + 1.9, -24, H0, 0, 2.7, 0.2, "paintDark");
-      W.wall("z", DX + 4.3, -24, H0, 0, 2.7, 0.2, "paintDark");
+      W.wall("z", DX + 1.9, -23.9, H0 - 0.1, 0, 2.7, 0.2, "paintDark");
+      W.wall("z", DX + 4.3, -23.9, H0 - 0.1, 0, 2.7, 0.2, "paintDark");
       W.wall("x", -24, DX + 1.8, DX + 4.4, 0, 2.7, 0.2, "paintDark", [{ a0: DX + ELEV_X - 0.56, a1: DX + ELEV_X + 0.56, b0: -0.1, b1: 2.25 }]);
       W.box(DX + 1.8, 2.7, -24, DX + 4.4, 2.85, H0, "#cfcac0", { solid: false });
       W.fixture(DX + 3.1, 2.7, -22.6, { type: "can", intensity: hallBright ? 6 : 2.2, glowI: hallBright ? 1.5 : 0.35 });

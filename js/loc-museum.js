@@ -157,8 +157,8 @@
       for (const [a, b] of hallWin) front.push({ a0: a, a1: b, b0: F + 4.2, b1: F + 9.0 });
       W.wall("x", -8.5, -34.2, 24.2, 0, F + 10, 0.4, ["paintGallery", "limestone"], front);
       W.wall("x", -40, -34.2, 24.2, 0, F + 10, 0.4, ["limestone", "paintGallery"]);
-      W.wall("z", -34, -40, -8.5, 0, F + 10, 0.4, ["limestone", "paintGallery"]);
-      W.wall("z", 24, -40, -8.5, 0, F + 10, 0.4, ["paintGallery", "limestone"], [W.hole(-14, 36 * IN, 2.13, F)]);
+      W.wall("z", -34, -39.8, -8.7, 0, F + 10, 0.4, ["limestone", "paintGallery"]);
+      W.wall("z", 24, -39.8, -8.7, 0, F + 10, 0.4, ["paintGallery", "limestone"], [W.hole(-14, 36 * IN, 2.13, F)]);
       W.box(-34.5, F + 10.2, -40.5, 24.5, F + 10.6, -8.0, "#cbbfa8", { solid: false });
       for (const [a, b] of hallWin) W.window("x", -8.29, a, b, F + 4.2, F + 9.0, 1, { frame: "#3a3530", glass: "glass" });
       // windows on the east wing, and matching ones on the west wing
@@ -585,7 +585,7 @@
         id: "msGlare",
         name: "Sculpture Hall floor and windows",
         group: "Inside",
-        pos: [0, F + 0.6, -11.2],
+        pos: [0.45, F + 1.2, -11.2],
         hit: [-3, F - 0.05, -13, 3, F + 0.15, -9.6],
         goto: [3.5, -15.5, 2.78, -0.45],
         see: "Tall windows over the entrance light up the polished marble floor.",

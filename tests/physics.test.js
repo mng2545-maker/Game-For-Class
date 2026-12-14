@@ -78,6 +78,33 @@ const PI = Math.PI;
     });
     T.check("museum: jumping at the ramp rail does not clear it", p.x < 26.9 && p.y > 0.4, p);
   }
+  // A "?" you can see is the thing you click: not the click box of an open door in front of it, and not
+  // blocked by a pane of glass you can see it through. The door itself can still be clicked beside the "?".
+  {
+    const r = await page.evaluate(() => {
+      const D = AI.debug, E = AI.engine, out = {};
+      const aim = (spotId, dx, dy) => {
+        E.simulate(0.2); for (let i = 0; i < 4; i++) E.tick(1 / 60);
+        const m = E.markers.children.find((c) => c.userData.id === spotId), v = m.position.clone().project(E.camera);
+        const p = E.pickRay([v.x + dx, v.y + dy]);
+        return p ? p.type + ":" + p.id : "none";
+      };
+      D.startP1("museum"); E.setMode("walk");
+      E.place(0.2, -6.8, 0);
+      out.frontMarker = aim("msGlare", 0, 0);
+      out.frontMarkerEdge = aim("msGlare", 0.015, -0.02);
+      out.frontDoor = aim("msGlare", 0.3, 0);
+      D.startP1("penthouse"); E.setMode("walk");
+      E.world.doors.phTerrace.set(true, true);
+      E.place(5, -16.8, Math.PI);
+      out.terraceSill = aim("phSill", 0, 0);
+      out.terraceGlass = aim("phGlass", 0, 0);
+      return out;
+    });
+    T.check("a visible ? in an open doorway is clicked, not the door", r.frontMarker === "spot:msGlare" && r.frontMarkerEdge === "spot:msGlare", r);
+    T.check("the open door itself can still be clicked beside the ?", /^door:front/.test(r.frontDoor), r);
+    T.check("a ? seen through the open terrace door and the glass wall can be clicked", r.terraceSill === "spot:phSill" && r.terraceGlass === "spot:phGlass", r);
+  }
   await t("museum: chair into restroom", ["museum", "chair", 17.3, -13.5, 0, 3000], (p) => p.z < -17.5);
 
   // penthouse (every doorway is judged by its clear opening with the door open)

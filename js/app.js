@@ -1134,7 +1134,7 @@
       info = `<div class="loc">${esc(S.loc.name)}</div><div>Playing as ${esc(V.name)}</div><div>Energy <span class="pips">${pips(R.energy)}</span> ${R.energy}</div>`;
       const objs = S.loc.visitors[S.visitor].objectives;
       goals = `<strong>Goal</strong><ol>${objs.map((o, i) => `<li class="${i < R.obj ? "done" : i === R.obj ? "now" : "later"}">${esc(o.text)}</li>`).join("")}</ol>`;
-      buttons = `<button data-act="help">Help (${esc(keyOf("help"))})</button><button data-act="giveup">Go home</button>`;
+      buttons = `<button data-act="help">Help (${esc(keyOf("help"))})</button><button data-act="giveup">Go home (${esc(keyOf("giveup"))})</button>`;
     }
     if (S.measuring && M && M.active) {
       goals = `<strong class="measuring">${esc(S.measureHint || "Measuring…")}</strong>`;
@@ -1160,6 +1160,7 @@
         <li><strong>Move:</strong> ${kbd("forward", "left", "back", "right")} or arrow keys. ${kbd("run")} goes faster. ${kbd("jump")} jumps (not in a wheelchair). Walking speed is in Settings.</li>
         <li><strong>Inspect, open doors, press buttons:</strong> point the crosshair at it and click, or press ${kbd("use")} or <kbd>Enter</kbd>.</li>
         ${S.phase === "practice" ? `<li><strong>Skip the practice room:</strong> ${kbd("skip")}.</li>` : ""}
+        ${S.phase === "p2" ? `<li><strong>Go home and end the visit:</strong> ${kbd("giveup")}, pressed twice. Or use the Go home button.</li>` : ""}
         ${S.phase === "p2" ? "" : `<li><strong>Modes:</strong> <kbd>1</kbd> walk, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision.</li><li><strong>Checklist:</strong> ${kbd("checklist")}. Use "Go there" to jump to any spot.</li>`}
         <li><strong>Hear what's around you:</strong> ${kbd("describe")} says where your goal is and what you can use nearby, with how far and which way.</li>
         <li><strong>Pause, settings, free the mouse:</strong> <kbd>Esc</kbd>.</li>
@@ -1945,7 +1946,14 @@
     if (c === AI.settings.keys.help) helpPanel();
     if (c === AI.settings.keys.describe) describeAround();
     if (c === AI.settings.keys.skip && S.phase === "practice") ACTS.select();
+    // Go home ends a visit, so the key asks for a second press (the button, being a deliberate click, doesn't)
+    if (c === AI.settings.keys.giveup && S.phase === "p2" && S.run && !S.run.done) {
+      const now = performance.now();
+      if (now - goHomeAt < 3000) { goHomeAt = 0; ACTS.giveup(); }
+      else { goHomeAt = now; toast(`Press ${keyOf("giveup")} again to go home and end this visit.`, "info", 3000); }
+    }
   }
+  let goHomeAt = 0;
 
   let lastYaw = null;
   setInterval(() => {

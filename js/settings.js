@@ -29,7 +29,7 @@
     keys: null, // filled in below
   };
   // Keyboard actions you can rebind in Settings. Arrow keys also move, unless you give one a job.
-  const KEY_DEFAULTS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", turnLeft: "KeyZ", turnRight: "KeyX", lookUp: "KeyR", lookDown: "KeyF", run: "ShiftLeft", use: "KeyE", jump: "Space", checklist: "KeyC", help: "KeyH", describe: "KeyT", skip: "KeyP" };
+  const KEY_DEFAULTS = { forward: "KeyW", back: "KeyS", left: "KeyA", right: "KeyD", turnLeft: "KeyZ", turnRight: "KeyX", lookUp: "KeyR", lookDown: "KeyF", run: "ShiftLeft", use: "KeyE", jump: "Space", checklist: "KeyC", help: "KeyH", describe: "KeyT", skip: "KeyP", giveup: "KeyG" };
   DEFAULTS.keys = KEY_DEFAULTS;
   // Controller buttons for each action, by their standard number (0 is A). Start and View always pause,
   // and the D-pad and left stick move through menus.
@@ -48,7 +48,7 @@
     ["turnLeft", "Turn left"], ["turnRight", "Turn right"], ["lookUp", "Look up"], ["lookDown", "Look down"],
     ["run", "Move faster (hold)"], ["use", "Use, inspect, open"], ["jump", "Jump"],
     ["checklist", "Open the checklist"], ["help", "Show the controls"], ["describe", "Say what's around you"],
-    ["skip", "Skip the practice room"],
+    ["skip", "Skip the practice room"], ["giveup", "Go home and end a visit (press twice)"],
   ];
   // Keys the game already uses for something fixed.
   AI.RESERVED_KEYS = ["Escape", "Enter", "NumpadEnter", "Tab", "Digit1", "Digit2", "Digit3", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "MetaLeft", "MetaRight"];

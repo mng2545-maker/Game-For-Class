@@ -144,6 +144,7 @@
       if (o.solid !== false) {
         solid = this.solid(x0, y0, z0, x1, y1, z1, o);
         solid.surf = o.surf || World.surfaceOf(material);
+        if (material === "glass") solid.glass = true; // you can see (and point at) a "?" through it
       }
       return { mesh, solid };
     }
@@ -261,17 +262,22 @@
       // a hair above whatever slab is under the room, so the two surfaces never fight over the same pixels
       if (o.floor) this.floor(x0, z0, x1, z1, y + 0.006, o.floor);
       if (o.ceil) this.box(x0, y + h, z0, x1, y + h + 0.15, z1, o.ceil, { solid: false, shadow: true });
-      if (!o.skip || !o.skip.includes("n")) this.wall("x", z0, x0 - t / 2, x1 + t / 2, y, y + h, t, [outer, inner], holes.n);
-      if (!o.skip || !o.skip.includes("s")) this.wall("x", z1, x0 - t / 2, x1 + t / 2, y, y + h, t, [inner, outer], holes.s);
-      if (!o.skip || !o.skip.includes("w")) this.wall("z", x0, z0 + t / 2, z1 - t / 2, y, y + h, t, [outer, inner], holes.w);
-      if (!o.skip || !o.skip.includes("e")) this.wall("z", x1, z0 + t / 2, z1 - t / 2, y, y + h, t, [inner, outer], holes.e);
+      // A side you skip is where this room joins another wall. The walls that meet it stop at that wall's far
+      // face (back to back with it), not at its near face, where the two would fight for the same pixels.
+      const has = (k) => !o.skip || !o.skip.includes(k);
+      const xa = has("w") ? x0 - t / 2 : x0 + t / 2, xb = has("e") ? x1 + t / 2 : x1 - t / 2;
+      const za = z0 + t / 2, zb = z1 - t / 2;
+      if (has("n")) this.wall("x", z0, xa, xb, y, y + h, t, [outer, inner], holes.n);
+      if (has("s")) this.wall("x", z1, xa, xb, y, y + h, t, [inner, outer], holes.s);
+      if (has("w")) this.wall("z", x0, za, zb, y, y + h, t, [outer, inner], holes.w);
+      if (has("e")) this.wall("z", x1, za, zb, y, y + h, t, [inner, outer], holes.e);
       if (o.base) {
-        // baseboards
+        // baseboards (none across a side that is open to another room)
         const b = 0.1, d = 0.015;
-        this.box(x0, y, z0 + t / 2, x1, y + b, z0 + t / 2 + d, o.base, { solid: false, shadow: false });
-        this.box(x0, y, z1 - t / 2 - d, x1, y + b, z1 - t / 2, o.base, { solid: false, shadow: false });
-        this.box(x0 + t / 2, y, z0, x0 + t / 2 + d, y + b, z1, o.base, { solid: false, shadow: false });
-        this.box(x1 - t / 2 - d, y, z0, x1 - t / 2, y + b, z1, o.base, { solid: false, shadow: false });
+        if (has("n")) this.box(x0, y, z0 + t / 2, x1, y + b, z0 + t / 2 + d, o.base, { solid: false, shadow: false });
+        if (has("s")) this.box(x0, y, z1 - t / 2 - d, x1, y + b, z1 - t / 2, o.base, { solid: false, shadow: false });
+        if (has("w")) this.box(x0 + t / 2, y, z0, x0 + t / 2 + d, y + b, z1, o.base, { solid: false, shadow: false });
+        if (has("e")) this.box(x1 - t / 2 - d, y, z0, x1 - t / 2, y + b, z1, o.base, { solid: false, shadow: false });
       }
     }
 

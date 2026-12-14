@@ -32,6 +32,7 @@ All four places are made up: their names, layouts, measurements and barriers wer
 | Pause menu | **Esc** | **Start** |
 | Back / close | **Esc** | **B** |
 | Skip the practice room | **P** (or **Skip practice** in the pause menu) | Pause menu |
+| Go home and end a visit (Phase 2) | **G**, pressed twice (or the **Go home** button) | Pause menu |
 
 You can change every letter key in **Settings → Keys**, and move each controller action to any button in **Settings → Controller buttons** (if two actions would share a button, they swap). The help text in the game always shows your keys and buttons. **Start** always pauses. In menus, a controller moves focus with the D-pad or left stick, and **left** and **right** change sliders. **Settings → Controller layout** can swap A and B, swap the sticks for left-handed play, or both.
 
@@ -110,7 +111,7 @@ The `tests` folder drives the real game in a headless browser and checks it from
 | Test | What it checks |
 | --- | --- |
 | `smoke` | Every place, both phases, both visitors, with and without fixes, and every wrap-up screen, with no errors. Load time, no memory growth after loading places again and again, steady shadows, and no objects appearing or vanishing after a place loads. |
-| `physics` | 52 checks: each barrier stops the wheelchair, each fix lets it through, walking can do what it should, falling out of the world puts you back on solid ground, and movement stays fast to compute. |
+| `physics` | 55 checks: each barrier stops the wheelchair, each fix lets it through, walking can do what it should, falling out of the world puts you back on solid ground, and movement stays fast to compute. |
 | `systems` | Settings and saving, the speed test, Continue, key changes, the pause menu, captions, sounds, the repair bill, no guide arrows outside practice, HUD layout at three sizes, the hover outline, the controller and its layouts, touch controls, a graphics-card reset, switching tabs, blocked storage, and the screen shown when 3D graphics can't start. |
 | `a11y` | The axe accessibility checker (WCAG 2.1 A and AA plus best practices) on every screen and panel. |
 | `intro` | The animated intro: all seven scenes, captions and the text description, play, pause, back, next, slower pace, skip with a button and with Esc, the barrier taps, the doorway slider and the fix toggle, keyboard use, Reduce motion, and returning players. |

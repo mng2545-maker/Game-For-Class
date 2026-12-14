@@ -370,6 +370,17 @@ const { launch, openGame, suite, sleep } = require("./lib");
   T.check("describe: says which way your practice target is", /Your target is \d+ feet/.test(target), target.slice(0, 120));
   const goal = await ev(async () => { AI.debug.startP1("zoo"); AI.debug.startP2("maya"); await new Promise((r) => setTimeout(r, 1500)); AI.debug.ACTS.closePanel(); return AI.debug.describeAround(); });
   T.check("describe: in a visit, says where the goal is", /^Goal: .+, \d+ feet/.test(goal), goal.slice(0, 80));
+  // Go home has a key: the button shows it, one press only asks, a second press within 3 seconds goes home
+  const home = await ev(() => {
+    const D = AI.debug, S = D.S, press = () => document.dispatchEvent(new KeyboardEvent("keydown", { code: AI.settings.keys.giveup, bubbles: true }));
+    const label = [...document.querySelectorAll("#hud button")].map((b) => b.textContent).find((t) => /Go home/.test(t)) || "";
+    const before = !S.run.done;
+    press();
+    const afterOne = !S.run.done, asked = /again to go home/.test(document.querySelector("#toasts").textContent);
+    press();
+    return { label, before, afterOne, asked, afterTwo: S.run.done || S.phase !== "p2", key: AI.settings.keys.giveup };
+  });
+  T.check("go home: the button shows its key, one press asks, two presses go home", /Go home \(G\)/.test(home.label) && home.before && home.afterOne && home.asked && home.afterTwo, home);
 
   // ---------------------------------------------------------------- touch screens
   const tc = await ev(async () => {
