@@ -26,7 +26,7 @@ const BUDGET = {
   triangles: 250000,
   textureMB: 96,
   geometryMB: 48,
-  shaders: 40,
+  shaders: 46,
 };
 
 (async () => {

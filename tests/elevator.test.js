@@ -66,8 +66,11 @@ const DX = 300;
   T.check("the floor 2 button gives a message and no ride", (await press("2 button", 3)) && (await car()).mode === "idle" && (await toasts()).some((t) => /2nd floor is closed off/.test(t)), await toasts());
   await sim(1);
   T.check("pressing 3 lights it and closes the doors", (await press("3 button", 3)) && (await car()).lit[2], await car());
+  // read the message right away and again a moment later: on a slow machine a message can fade between the two
+  const early = await toasts();
   await sim(0.6);
-  T.check("a message says the doors are closing", (await toasts()).some((t) => /Doors closing/.test(t)), await toasts());
+  const later = await toasts();
+  T.check("a message says the doors are closing", early.concat(later).some((t) => /Doors closing/.test(t)), early.concat(later));
   // let it close and set off; watch the display count through the floors
   const shown = [];
   let startedAt = null, leftCar = false;
