@@ -168,6 +168,13 @@
       W.bench(12, 6.2, 0, 0.01);
       W.binX(-9.6, 6.0, 0.01, { rot: 1.57 });
       W.binX(9.6, 6.0, 0.01, { color: "bannerBlue", stripe: "cream", rot: -1.57 });
+      // a teaching board by the penguin bed, and a pond on each lawn beside the plaza
+      W.signPost(-11.2, 0.01, 0.4, 1.3, 0.5, 0, "woodDk");
+      W.sign(-11.2, 0.01 + 0.95 + 0.25, 0.4, 1.3, 0.5, 0, { bg: "#f1ead6", fg: "#1f3d2d", border: "#1f3d2d", lines: [{ text: "Penguin Corner", size: 0.2, bold: true }, { text: "Made of bronze. They never need fish.", size: 0.1 }] }, { backing: false });
+      W.pondX(-31, 3, 4.4, 0);
+      W.pondX(31, -1, 3.6, 0);
+      W.treeX(-27, 8.5, 1.2, 0, { kind: "maple" });
+      W.treeX(27.5, 5, 1.1, 0, { kind: "oak" });
 
       // ---- the zoo map (low contrast unless fixed)
       for (const x of [4.75, 6.25]) W.cyl(x, 0.01, 2.0, 0.05, 2.15, "#4f5b4c", { seg: 8 });
@@ -244,20 +251,28 @@
       W.person(-3.3, -43.1, PI, { shirt: "#2f6d8c", pants: "#3b3b3b", y: T + 0.01 });
       W.person(-5.0, -41.9, PI, { shirt: "#d0a03a", hair: "#7a5230", y: T + 0.01 });
       W.sign(4.2, T + 1.9, -31.2, 1.8, 0.5, 0, { bg: "#0f3b2a", fg: "#fff", lines: [{ text: "Sea Lions →", size: 0.5, bold: true }] });
+      W.signPost(11.2, T + 0.01, -30.6, 1.5, 0.8, 0, "woodDk");
+      W.sign(11.2, T + 0.01 + 0.95 + 0.4, -30.6, 1.5, 0.8, 0, { bg: "#f1ead6", fg: "#1f3d2d", border: "#1f3d2d", lines: [{ text: "Meet the Sea Lions", size: 0.17, bold: true }, { text: "They bark to talk to each other.", size: 0.09 }, { text: "Feeding talks: ask at the snack stand.", size: 0.09 }] }, { backing: false });
       W.cyl(4.2, T, -31.25, 0.05, 1.65, "#2d3033", { seg: 8 });
       W.sign(-7.6, T + 1.9, -31.2, 1.8, 0.5, 0, { bg: "#0f3b2a", fg: "#fff", lines: [{ text: "← Restrooms", size: 0.5, bold: true }] });
       W.cyl(-7.6, T, -31.25, 0.05, 1.65, "#2d3033", { seg: 8 });
 
       // ---- sea lion pool
       W.floor(14, -48, 32, -28, -0.6, "#2c5560", { thick: 0.4 });
-      W.box(14, -0.6, -48, 14.3, T, -28, "#6b6258");
-      W.box(31.7, -0.6, -48, 32, T, -28, "#6b6258");
-      W.box(14, -0.6, -28.3, 32, T, -28, "#6b6258");
-      W.box(14, -0.6, -48, 32, T, -47.7, "#6b6258");
+      W.box(14, -0.6, -48, 14.3, T, -28, "ashlar");
+      W.box(31.7, -0.6, -48, 32, T, -28, "ashlar");
+      W.box(14, -0.6, -28.3, 32, T, -28, "ashlar");
+      W.box(14, -0.6, -48, 32, T, -47.7, "ashlar");
       W.box(14.3, -0.6, -47.7, 31.7, 0.35, -28.3, AI.mat("water", { opacity: 0.82 }), { solid: false, shadow: false });
-      W.box(31.7, T, -48, 34, 4.8, -28, "#7a6f62");
+      W.box(31.7, T, -48, 34, 4.8, -28, "rockface");
       for (const [x, z, s, sy] of [[31, -31, 2.2, 1.6], [31, -38, 2.6, 1.9], [31, -45, 2.0, 1.4], [24, -38, 1.8, 0.55], [20, -44.5, 1.4, 0.45], [27.5, -30.5, 1.2, 0.5]])
         rock(W, x, 0.1, z, s, sy);
+      // a waterfall down the rock backdrop between the big boulders, with reeds and boulders along the pool edge
+      W.waterfallX(31.7, -34.3, 2.2, 4.55, 0.35);
+      W.rockX(31.5, 2.0, -32.4, 0.75, 0.6);
+      W.rockX(31.5, 2.9, -36.3, 0.85, 0.55);
+      W.rockX(31.4, 1.2, -35.9, 0.6, 0.6);
+      for (const [x, z] of [[15.6, -29.6], [15.6, -46.4], [20, -29.4], [29, -29.4], [29.5, -46.6]]) W.reeds(x, z, 0.3, 8, 0.5);
       rock(W, 33.5, 4.6, -33, 2.4, 0.8, "#6d6458");
       rock(W, 33.5, 4.6, -42, 2.6, 0.7, "#6d6458");
       for (const z of [-30, -36, -42, -47]) W.treeX(37, z, 1.4, T);

@@ -60,6 +60,7 @@
     ["elephant", "#8a8f96"], ["giraffe", "#d6a548"], ["giraffeSpot", "#8a5a2a"], ["penguinW", "#f2f2ee"], ["beak", "#e8892a"], ["flamingo", "#ee7a8a"], ["lionMane", "#a8672a"], ["zebra", "#eeeeea"],
     ["lavender", "#a493d8"], ["rose", "#c9a89a"], ["plum", "#5a2a4a"], ["teal", "#2f7a7a"], ["ink", "#101820"], ["posterA", "#e8b04a"], ["posterB", "#3d7ea6"], ["posterC", "#c4543f"],
     ["grassG", ["#2f5a26", "#8cbc4c"]], ["grassG2", ["#3f6b2f", "#a8cc5a"]], ["reedG", ["#4a5a2a", "#c2b56a"]], ["petalG", ["#c25a7a", "#f2b4c8"]], ["flameG", ["#e8892a", "#fff0b0"]], ["trunkG", ["#3a2a1e", "#7a5a3c"]], ["steelG", ["#8a9096", "#e8ecf0"]], ["goldG", ["#8a6a1a", "#f0d878"]],
+    ["waterL", "#a6d9ea"], ["foam", "#f4fbff"], ["waterD", "#3f8299"], ["lily", "#4f8a3a"], ["hay", "#d9b85a"], ["boardGreen", "#0f3b2a"], ["boardCream", "#f1ead6"], ["pondG", ["#2f7088", "#8ac6d8"]],
   ];
   const PAL_INDEX = {};
   PAL.forEach(([n], i) => (PAL_INDEX[n] = i));
@@ -328,7 +329,7 @@
       return c;
     },
     // clumps of leaves: tileable, so a tree's lobes can show it at any scale
-    foliage({ seed = 51, base = "#5f9a40" }) {
+    foliage({ seed = 51, base = "#74ac48" }) {
       const W = 256, [c, x] = makeCanvas(W), r = rng(seed);
       x.fillStyle = base;
       x.fillRect(0, 0, W, W);
@@ -371,7 +372,7 @@
       return c;
     },
     // weathered stone with sloping layers, for rock work
-    rock({ base = "#857c70", seed = 57 }) {
+    rock({ base = "#9a9080", seed = 57 }) {
       const W = 256, [c, x] = makeCanvas(W), r = rng(seed);
       x.fillStyle = base;
       x.fillRect(0, 0, W, W);

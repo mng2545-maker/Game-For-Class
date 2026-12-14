@@ -187,9 +187,9 @@
         W.pb(a - 0.04, F - 0.06, -6.26, b + 0.04, F + 0.1, -5.94, "stoneDk", { shadow: false });
       }
       // planting beds along the front of both wings, and low hedges between them and the portico
-      W.flowerbedX(-33, -8.3, -24, -6.9, 0.01);
-      W.flowerbedX(-21.5, -8.3, -13, -6.9, 0.01, { colors: ["fWhite", "fPink", "fPurple", "fYellow"] });
-      W.flowerbedX(13, -8.3, 21.5, -6.9, 0.01, { colors: ["fWhite", "fPink", "fPurple", "fYellow"] });
+      W.flowerbedX(-33, -8.3, -24, -6.9, 0.01, { solid: false });
+      W.flowerbedX(-21.5, -8.3, -13, -6.9, 0.01, { solid: false, colors: ["fWhite", "fPink", "fPurple", "fYellow"] });
+      W.flowerbedX(13, -8.3, 21.5, -6.9, 0.01, { solid: false, colors: ["fWhite", "fPink", "fPurple", "fYellow"] });
       for (const x of [-11.3, 11.3, -9.6, 9.6]) W.urn(x, F + 1.02, -6.1, 0.95, "topiary");
 
       // ---- grand front stairs

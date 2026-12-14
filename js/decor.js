@@ -141,10 +141,10 @@
 
   // ---------------------------------------------------------------- foliage materials
   const FOL = {
-    dk: () => AI.mat("foliage", { tint: "#b4d0a0" }),
+    dk: () => AI.mat("foliage", { tint: "#c8dcb4" }),
     md: () => AI.mat("foliage"),
-    lt: () => AI.mat("foliage", { tint: "#f0ffc0" }),
-    pine: () => AI.mat("foliage", { tint: "#7fa08e" }),
+    lt: () => AI.mat("foliage", { tint: "#f6ffd0" }),
+    pine: () => AI.mat("foliage", { tint: "#8fb09e" }),
   };
 
   // A lumpy ball of leaves: an icosahedron with its points pushed in and out by smooth waves,
@@ -251,7 +251,7 @@
 
   // A clipped hedge. The solid box is the same as World.hedge's; only the look changes.
   P.hedgeX = function (x0, z0, x1, z1, h = 1, y = 0) {
-    this.box(x0, y, z0, x1, y + h, z1, AI.mat("foliage", { tint: "#b4d0a0" }));
+    this.box(x0, y, z0, x1, y + h, z1, AI.mat("foliage", { tint: "#c8dcb4" }));
     this.box(x0 + 0.05, y + h - 0.05, z0 + 0.05, x1 - 0.05, y + h + 0.1, z1 - 0.05, AI.mat("foliage"), { solid: false });
     const rnd = rand(Math.floor(hash2(x0, z0) * 1e6)), len = Math.max(x1 - x0, z1 - z0), alongX = x1 - x0 >= z1 - z0;
     const wd = alongX ? z1 - z0 : x1 - x0;
@@ -291,7 +291,7 @@
   // A raised bed: stone sides (the same solid box as before), dark soil, leafy mounds and drifts of flowers.
   P.flowerbedX = function (x0, z0, x1, z1, y = 0, o = {}) {
     const rnd = rand(Math.floor(hash2(x0, z0) * 1e6) + 31), H = 0.35;
-    this.box(x0, y, z0, x1, y + H, z1, "ashlarWarm");
+    this.box(x0, y, z0, x1, y + H, z1, "ashlarWarm", o.solid === false ? { solid: false } : {});
     this.pb(x0 - 0.04, y + H, z0 - 0.04, x1 + 0.04, y + H + 0.05, z1 + 0.04, "stoneLt");
     this.pb(x0 + 0.08, y + H + 0.04, z0 + 0.08, x1 - 0.08, y + H + 0.07, z1 - 0.08, "soil", { shadow: false });
     const cols = o.colors || ["fRed", "fYellow", "fPink", "fPurple", "fOrange", "fWhite", "fMagenta", "fBlue"];
@@ -460,11 +460,7 @@
         g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
         g.setAttribute("uv", new THREE.Float32BufferAttribute(new Array(6).fill(0), 2));
         g.computeVertexNormals();
-        // face up (and down: two faces so it is seen from below)
-        const g2 = g.clone();
-        const idx = g2.attributes.position;
-        for (const k of [1, 2]) { /* swap to flip the winding */ }
-        void idx;
+        // one face up, and a second one (wound the other way) so it is seen from below
         this.pg(g, i % 2 ? "cream" : "bannerRed", { shadow: true });
         const gb = new THREE.BufferGeometry();
         gb.setAttribute("position", new THREE.Float32BufferAttribute([v[0], v[1] - 0.02, v[2], v[6], v[7] - 0.02, v[8], v[3], v[4] - 0.02, v[5]], 3));
@@ -903,6 +899,160 @@
     this.band(axis, c, a0 - 0.12, a1 + 0.12, b1, b1 + 0.1, 0.12, dir, "stoneLt");
     this.band(axis, c, a0 - 0.06, a1 + 0.06, b1 + 0.1, b1 + 0.22, 0.16, dir, "stone");
     this.band(axis, c, a0 - 0.1, a1 + 0.1, b0 - 0.1, b0 - 0.04, 0.14, dir, "stoneLt");
+  };
+
+  // ---------------------------------------------------------------- ponds and waterfalls
+  // A small pond: flat discs of water (not solid, a few millimeters high), a ring of rocks, reeds and lily pads.
+  P.pondX = function (x, z, r, y = 0, o = {}) {
+    const rnd = rand(Math.floor(hash2(x, z) * 1e6) + 61);
+    this.ring(x, y + 0.012, z, 0, r, "waterD", { seg: 36 });
+    this.ring(x + r * 0.08, y + 0.015, z - r * 0.05, 0, r * 0.82, "pondG", { seg: 36 });
+    this.ring(x - r * 0.15, y + 0.018, z + r * 0.1, 0, r * 0.4, "waterL", { seg: 24 });
+    const n = Math.round(r * 3.2);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * PI * 2 + rnd() * 0.3, d = r * (0.98 + rnd() * 0.1);
+      this.rockX(x + Math.cos(a) * d, y, z + Math.sin(a) * d, 0.28 + rnd() * 0.32, 0.5 + rnd() * 0.4);
+    }
+    for (let i = 0; i < 4; i++) { const a = rnd() * 6.28; this.reeds(x + Math.cos(a) * r * 0.82, z + Math.sin(a) * r * 0.82, y, 7, 0.45); }
+    for (let i = 0; i < 6; i++) {
+      const a = rnd() * 6.28, d = rnd() * r * 0.6;
+      this.ring(x + Math.cos(a) * d, y + 0.021, z + Math.sin(a) * d, 0, 0.16 + rnd() * 0.1, "lily", { seg: 8 });
+      if (i % 3 === 0) this.pg(xf(T.oct(), x + Math.cos(a) * d, y + 0.06, z + Math.sin(a) * d, 0.06, 0.05, 0.06), i % 2 ? "fPink" : "fWhite", { shadow: false });
+    }
+  };
+  // A small waterfall down a wall that faces +x (its face at x), from yTop to yBot, zc the middle, wide across z.
+  // Streaks of water and foam, a foam pool at the bottom. Flat colors, nothing solid.
+  P.waterfallX = function (x, zc, wide, yTop, yBot) {
+    const rnd = rand(77), h = yTop - yBot;
+    const n = Math.max(3, Math.round(wide / 0.28));
+    for (let i = 0; i < n; i++) {
+      const u = -wide / 2 + ((i + 0.5) / n) * wide, w = wide / n * (0.5 + rnd() * 0.45), top = yTop - rnd() * 0.25, bot = yBot + 0.05;
+      this.pb(x - 0.07 - rnd() * 0.06, bot, zc + u - w / 2, x, top, zc + u + w / 2, i % 3 === 1 ? "foam" : "waterL", { shadow: false });
+      if (i % 2 === 0) this.pb(x - 0.12, bot + h * (0.15 + rnd() * 0.4), zc + u - w * 0.4, x - 0.05, bot + h * (0.5 + rnd() * 0.3), zc + u + w * 0.4, "foam", { shadow: false });
+    }
+    // the lip at the top and the foam where it lands
+    this.pb(x - 0.2, yTop - 0.12, zc - wide / 2 - 0.05, x, yTop + 0.02, zc + wide / 2 + 0.05, "waterL", { shadow: false });
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * PI + 0.15 * rnd(), d = 0.35 + rnd() * 0.6;
+      this.ps(x - 0.35 - Math.sin(a) * d, yBot + 0.03, zc + Math.cos(a) * wide * 0.5 * (0.4 + rnd() * 0.6), 0.28 + rnd() * 0.2, 0.06, 0.28 + rnd() * 0.2, "foam", { w: 8, h: 4, shadow: false });
+    }
+  };
+  // Two posts with a backing board behind where a sign goes: (x, y, z) is on the ground in front of the board, the sign
+  // faces rotY (0 = +z). The board's middle is at height y + 0.95 + h / 2.
+  P.signPost = function (x, y, z, w, h, rotY = 0, name = "woodDk") {
+    const cs = Math.cos(rotY), sn = Math.sin(rotY), bx = x - sn * 0.03, bz = z - cs * 0.03;
+    for (const sx of [-1, 1]) this.pc(bx + cs * sx * (w / 2 - 0.05), y, bz - sn * sx * (w / 2 - 0.05), 0.04, 1.0 + h, name, { seg: 6 });
+    this.pg(xf(T.box(), bx, y + 0.95 + h / 2, bz, w + 0.12, h + 0.12, 0.05, 0, rotY, 0), name, { shadow: false });
+    this.pg(xf(T.box(), bx, y + 1.0 + h + 0.06, bz, w + 0.2, 0.06, 0.1, 0, rotY, 0), name, { shadow: false });
+  };
+
+  // ---------------------------------------------------------------- practice room posters
+  // Four little teaching posters drawn on one canvas, so they all cost a single draw call.
+  let pSheet = null;
+  function posterSheet() {
+    if (pSheet) return pSheet;
+    const cw = 384, ch = 512, c = document.createElement("canvas");
+    c.width = cw * 4;
+    c.height = ch;
+    const x = c.getContext("2d");
+    const font = (px, bold = true) => { x.font = `${bold ? "700" : "400"} ${px}px Arial, Helvetica, sans-serif`; };
+    const wrap = (text, cx, y, maxW, lh) => {
+      const words = text.split(" ");
+      let line = "";
+      for (const w of words) {
+        const t = line ? line + " " + w : w;
+        if (x.measureText(t).width > maxW && line) { x.fillText(line, cx, y); y += lh; line = w; } else line = t;
+      }
+      x.fillText(line, cx, y);
+    };
+    const cell = (i, bg, fg, head, body, draw) => {
+      x.save();
+      x.translate(i * cw, 0);
+      x.beginPath();
+      x.rect(0, 0, cw, ch);
+      x.clip();
+      x.fillStyle = bg;
+      x.fillRect(0, 0, cw, ch);
+      x.strokeStyle = fg;
+      x.lineWidth = 6;
+      x.strokeRect(14, 14, cw - 28, ch - 28);
+      x.fillStyle = fg;
+      x.textAlign = "center";
+      font(46);
+      wrap(head, cw / 2, 84, cw - 70, 50);
+      draw();
+      x.fillStyle = fg;
+      font(27, false);
+      wrap(body, cw / 2, 400, cw - 80, 32);
+      x.restore();
+    };
+    // 1: ramp slope
+    cell(0, "#16324f", "#ffffff", "RAMP SLOPE", "1:12 means 1 inch of rise for every 12 inches of run.", () => {
+      x.fillStyle = "#f2c230";
+      x.beginPath(); x.moveTo(60, 330); x.lineTo(330, 330); x.lineTo(330, 250); x.closePath(); x.fill();
+      x.strokeStyle = "#ffffff"; x.lineWidth = 4;
+      x.beginPath(); x.moveTo(345, 250); x.lineTo(345, 330); x.moveTo(60, 345); x.lineTo(330, 345); x.stroke();
+      x.fillStyle = "#ffffff"; font(26); x.textAlign = "center";
+      x.fillText("run", 195, 372); x.fillText("rise", 296, 258);
+    });
+    // 2: door width
+    cell(1, "#1f5d4a", "#ffffff", "DOOR WIDTH", "A door needs at least 32 inches of clear width.", () => {
+      x.fillStyle = "#ffffff";
+      x.fillRect(80, 170, 26, 180); x.fillRect(278, 170, 26, 180); x.fillRect(80, 150, 224, 24);
+      x.fillStyle = "#143d31"; x.fillRect(106, 174, 172, 176);
+      x.strokeStyle = "#f2c230"; x.lineWidth = 5;
+      x.beginPath(); x.moveTo(112, 260); x.lineTo(272, 260); x.moveTo(124, 248); x.lineTo(112, 260); x.lineTo(124, 272); x.moveTo(260, 248); x.lineTo(272, 260); x.lineTo(260, 272); x.stroke();
+      x.fillStyle = "#f2c230"; font(36); x.fillText("32 in", 192, 318);
+    });
+    // 3: contrast
+    cell(2, "#f4f1ea", "#1d2430", "CONTRAST", "Dark on light, or light on dark. Strong contrast helps everyone read.", () => {
+      x.fillStyle = "#111111"; x.fillRect(60, 150, 132, 190);
+      x.fillStyle = "#ffffff"; x.fillRect(192, 150, 132, 190);
+      x.strokeStyle = "#1d2430"; x.lineWidth = 3; x.strokeRect(60, 150, 264, 190);
+      font(90); x.fillStyle = "#ffffff"; x.fillText("Aa", 126, 276);
+      x.fillStyle = "#111111"; x.fillText("Aa", 258, 276);
+      for (let i = 0; i < 6; i++) { x.fillStyle = i % 2 ? "#111111" : "#f2c230"; x.fillRect(60 + i * 44, 346, 44, 18); }
+    });
+    // 4: reach range
+    cell(3, "#6e2b3a", "#ffffff", "REACH RANGE", "Buttons and handles belong between 15 and 48 inches high.", () => {
+      x.fillStyle = "#ffffff";
+      x.beginPath(); x.arc(150, 168, 24, 0, Math.PI * 2); x.fill();
+      x.fillRect(138, 196, 24, 90); x.fillRect(138, 286, 10, 64); x.fillRect(152, 286, 10, 64);
+      x.fillRect(86, 210, 128, 12);
+      x.strokeStyle = "#f2c230"; x.lineWidth = 4;
+      x.beginPath(); x.moveTo(250, 200); x.lineTo(320, 200); x.moveTo(250, 340); x.lineTo(320, 340); x.moveTo(285, 205); x.lineTo(285, 335); x.stroke();
+      x.fillStyle = "#f2c230"; font(30); x.fillText("48", 296, 192); x.fillText("15", 296, 366);
+    });
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.userData.size = 1;
+    pSheet = { tex, mat: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), n: 4 };
+    return pSheet;
+  }
+  // A framed poster (i = 0..3) with its middle at (x, y, z) on a wall; rotY as for paintings. 0.9 m wide, 1.2 m high.
+  P.posterX = function (x, y, z, rotY, i, w = 0.9, h = 1.2) {
+    const sh = posterSheet(), cs = Math.cos(rotY), sn = Math.sin(rotY);
+    const at = (u, v, n) => [x + cs * u + sn * n, y + v, z - sn * u + cs * n];
+    const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, (i + uv.getX(k)) / sh.n, uv.getY(k));
+    g.rotateY(rotY);
+    const [px, py, pz] = at(0, 0, 0.018);
+    g.translate(px, py, pz);
+    this.addGeom(g, sh.mat, { worldUV: false, shadow: false });
+    const e = 0.025, W2 = w / 2 + e, H2 = h / 2 + e;
+    const box = (u0, v0, u1, v1) => {
+      const [cx, cy, cz] = at((u0 + u1) / 2, (v0 + v1) / 2, 0.01);
+      this.pg(xf(T.box(), cx, cy, cz, u1 - u0, v1 - v0, 0.02, 0, rotY, 0), "blackSoft", { shadow: false });
+    };
+    box(-W2, H2 - e, W2, H2); box(-W2, -H2, W2, -H2 + e); box(-W2, -H2 + e, -W2 + e, H2 - e); box(W2 - e, -H2 + e, W2, H2 - e);
+  };
+  // A wall clock facing +z (rotY 0): a white face, a dark rim and two hands.
+  P.clockX = function (x, y, z, r = 0.22) {
+    this.pc(x, y, z, r + 0.025, 0.03, "blackSoft", { seg: 20, rx: PI / 2 });
+    this.pc(x, y, z + 0.03, r, 0.004, "white", { seg: 20, rx: PI / 2, shadow: false });
+    this.pb(x - 0.008, y, z + 0.034, x + 0.008, y + r * 0.7, z + 0.04, "black", { shadow: false });
+    this.pb(x, y - 0.008, z + 0.034, x + r * 0.55, y + 0.008, z + 0.04, "black", { shadow: false });
   };
 
   // ---------------------------------------------------------------- done: the rest lives below
