@@ -170,7 +170,7 @@
       W.cornice("z", 24.2, -39.8, -8.3, F + 10, 1);
       W.band("z", 24.2, -39.8, -8.3, F + 4.5, F + 4.66, 0.08, 1, "stoneLt");
       // portico: columns, beam and the inscription
-      for (const x of [-7, -4.2, -1.4, 1.4, 4.2, 7]) {
+      for (const x of [-7.2, -4.5, -1.8, 1.8, 4.5, 7.2]) { // a wider middle bay keeps the doors in the clear
         W.box(x - 0.6, F, -7.6, x + 0.6, F + 0.35, -6.4, "limestone");
         W.columnX(x, F + 0.35, -7.0, 0.45, 7.0, 0.4);
         W.box(x - 0.6, F + 7.35, -7.6, x + 0.6, F + 7.7, -6.4, "limestone", { solid: false });
@@ -193,11 +193,11 @@
       for (const x of [-11.3, 11.3, -9.6, 9.6]) W.urn(x, F + 1.02, -6.1, 0.95, "topiary");
 
       // ---- grand front stairs
-      W.stairs(-8, -6, 8, -3.9, "z", -1, 0.01, F, 6, "limestone");
+      W.stairs(-8, -6, 8, -3.9, "z", -1, 0.01, F, 6, "limestone", { edge: AI.mat("#ffcf1a", { rough: 0.6 }), edgeW: 0.1 });
       W.box(-8.4, 0, -6.2, -8.0, F + 0.95, -3.9, "limestone");
       W.box(8.0, 0, -6.2, 8.4, F + 0.95, -3.9, "limestone");
       const ext = fixes.msRails === "extend";
-      for (const x of [-7.7, 0, 7.7]) {
+      for (const x of [-7.7, -3.0, 3.0, 7.7]) {
         const pts = ext ? [[x, -3.6], [x, -3.9], [x, -6.0], [x, -6.3]] : [[x, -3.9], [x, -6.0]];
         const ys = ext ? [0.01, 0.01, F, F] : [0.01, F];
         W.railing(pts, ys, { h: 0.86, mat: AI.mat("#6b5a3a", { metal: 0.6, rough: 0.4 }) });
@@ -528,14 +528,14 @@
         id: "msRails",
         name: "Handrails on the front steps",
         group: "Entrance",
-        pos: [0, 2.3, -3.7],
-        hit: [-0.2, 0.5, -6.1, 0.2, 1.95, -3.75],
-        goto: [0.9, -0.6, 0.245, -0.17],
+        pos: [3.0, 2.3, -3.7],
+        hit: [2.8, 0.5, -6.1, 3.2, 1.95, -3.75],
+        goto: [3.9, -0.6, 0.22, -0.17],
         see: "Handrails run up the middle and both sides of the front steps.",
         tool: "tape",
         reading: "0 inches past the steps",
         readingText: "The handrails stop right at the top and bottom steps. They should reach 12 inches past them.",
-        measure: { a: [0.06, 0.88, -3.9], b: [0.06, 0.88, -3.9 + 12 * IN], label: "needs 12 in" },
+        measure: { a: [3.0, 0.88, -3.9], b: [3.0, 0.88, -3.9 + 12 * IN], label: "needs 12 in" },
         checklist: [{ id: "CHEC-LV #9", text: "Handrails are present on at least one side of stairs and ramps along the accessible route within 100 feet of the building AND extend 12 inches beyond the top and bottom riser or ramp segment." }],
         barrier: true,
         affects: ["rosa"],
@@ -558,8 +558,8 @@
         id: "msAutoDoor",
         name: "East entrance door",
         group: "Entrance",
-        pos: [24.3, F + 2.55, -14],
-        hit: [23.8, F, -14.5, 24.25, F + 2.2, -13.5],
+        pos: [24.7, F + 1.6, -14],
+        hit: [23.9, F, -15.1, 25.0, F + 2.4, -12.95],
         goto: [26.9, -14, PI / 2, -0.05],
         see: "The east entrance at the top of the sloped walkway.",
         tool: "look",

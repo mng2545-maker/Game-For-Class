@@ -44,7 +44,7 @@
     {
       title: "Accessible or usable?",
       body: [
-        "Accessible means a place meets a standard. A doorway is 32 inches wide, or it isn't.",
+        "Accessible means a place meets a standard. A doorway has 32 inches of clear width, or it doesn't. Clear width is the open space with the door swung open 90 degrees, so the door itself is usually 34 to 36 inches wide.",
         "Usable means a real person can actually use it. A bathroom can meet the standard and still be hard to use for a person of small stature who can't reach the sink.",
         "The CHEC asks one question about every place: can a person with a disability get in, do what they need to do, and get out?",
       ],
@@ -84,7 +84,7 @@
       body: [
         "Walk or roll the whole place once before you start scoring.",
         "Measure, then answer each item Yes or No. Give the place the benefit of the doubt when you're not sure.",
-        "Numbers from class to keep in mind: doors at least 32 inches, halls at least 36 inches, ramps no steeper than 1:12, handrails on ramps that rise more than 6 inches, elevators with sounds at each floor, and signs with strong contrast and no glare.",
+        "Numbers from class to keep in mind: doors at least 32 inches clear (a 34 to 36 inch door), halls at least 36 inches, ramps no steeper than 1:12, handrails on ramps that rise more than 6 inches, elevators with sounds at each floor, and signs with strong contrast and no glare.",
         "Next: a practice room to learn the controls.",
       ],
       art: "steps",
@@ -156,15 +156,15 @@
       {
         id: "measure",
         title: "Why measuring matters",
-        alt: "A floor plan seen from above. A wall has a doorway in it. Maya's wheelchair, drawn from above with her hands on the wheels, rolls toward the gap. A slider changes how wide the doorway is. Below 32 inches the wheelchair stops at the frame. At 32 inches or more it rolls through.",
+        alt: "A floor plan seen from above. A wall has a doorway in it. Maya's wheelchair, drawn from above with her hands on the wheels, rolls toward the gap. A slider changes the clear width of the doorway. Below 32 inches the wheelchair stops at the frame. At 32 inches or more it rolls through.",
         beats: [
-          "Numbers matter. The CHEC asks for doorways at least 32 inches wide.",
-          "Try it: change the width of the doorway.",
+          "Numbers matter. The CHEC asks for 32 inches of clear width, measured with the door open.",
+          "Try it: change the clear width of the doorway.",
         ],
         activity: {
           kind: "slider",
           at: 1,
-          label: "Doorway width",
+          label: "Clear width of the doorway",
           min: 28,
           max: 40,
           start: 30,

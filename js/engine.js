@@ -9,11 +9,12 @@
 
   // How each way of moving fits through the world.
   // r: half the body's width. step: highest ledge you can get over.
-  // A manual wheelchair is about 26 inches wide; with hands on the rims
-  // it needs about 31 inches, so a 30-inch door stops it and 32 inches fits.
+  // A manual wheelchair is about 26 inches wide; with hands on the rims it needs about
+  // 31.5 inches of clear opening (the space left with the door open 90 degrees), so
+  // anything under 32 inches clear stops it and 32 inches fits.
   const MODES = {
     walk: { label: "Walking", r: 0.25, eye: 1.62, speed: 4.2, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
-    chair: { label: "Wheelchair", r: 0.39, eye: 1.2, speed: 2.9, step: 0.0135, down: 0.0135, body: 1.35, maxSlope: 1 / 12 + 0.004 },
+    chair: { label: "Wheelchair", r: 0.4, eye: 1.2, speed: 2.9, step: 0.0135, down: 0.0135, body: 1.35, maxSlope: 1 / 12 + 0.004 },
     lowvision: { label: "Low vision", r: 0.25, eye: 1.58, speed: 3.1, step: 0.22, down: 99, body: 1.75, jump: 3.0 },
   };
   AI.MODES = MODES;
@@ -686,7 +687,7 @@
       // anything solid in front of it?
       W.near(Math.min(o.x, o.x + d.x * bestT), Math.min(o.z, o.z + d.z * bestT), Math.max(o.x, o.x + d.x * bestT), Math.max(o.z, o.z + d.z * bestT), nearList);
       for (const s of nearList) {
-        if (!s.on || s.ramp) continue;
+        if (!s.on || s.ramp || s.name === "railing") continue;
         if (best.type === "door" && s.name && s.name.startsWith(best.id + ":")) continue;
         if (best.ignore && s.name && best.ignore.some((n) => s.name.startsWith(n))) continue;
         const t = slab(s);
@@ -712,7 +713,7 @@
         W.near(Math.min(o.x, cx), Math.min(o.z, cz), Math.max(o.x, cx), Math.max(o.z, cz), nearList);
         let clear = true;
         for (const s of nearList) {
-          if (!s.on || s.ramp) continue;
+          if (!s.on || s.ramp || s.name === "railing") continue;
           if (p.type === "door" && s.name && s.name.startsWith(p.id + ":")) continue;
           if (p.ignore && s.name && p.ignore.some((n) => s.name.startsWith(n))) continue;
           const t = slabHit(o, d, s, tp);
@@ -763,11 +764,22 @@
       this.hemi.intensity = L.hemi;
       this.sun.intensity = 2.6 * L.sun * (W.sunMul ?? 1);
       this.renderer.toneMappingExposure = L.exposure;
-      // sun shadow follows the player, snapped to texels to avoid shimmer
-      const snap = 64 / 2048;
-      const cx = Math.round(P.x / snap) * snap, cz = Math.round(P.z / snap) * snap;
-      this.sun.target.position.set(cx, P.y, cz);
-      this.sun.position.set(cx + this.sunOffset.x, P.y + this.sunOffset.y, cz + this.sunOffset.z);
+      // The sun shadow follows the player. Its position is snapped to whole texels along the
+      // light's own axes (right and up), so shadows stay put when you walk, climb or jump,
+      // whatever the shadow map size is. (Snapping along world x and z does not line up with
+      // the light's texel grid and the edges crawl.)
+      {
+        const sh = this.sun.shadow, texel = (sh.camera.right - sh.camera.left) / sh.mapSize.x;
+        const f = this._lf || (this._lf = this.sunOffset.clone().normalize());
+        const rr = this._lr || (this._lr = new THREE.Vector3(0, 1, 0).cross(f).normalize());
+        const uu = this._lu || (this._lu = f.clone().cross(rr).normalize());
+        const a = Math.round((P.x * rr.x + P.y * rr.y + P.z * rr.z) / texel) * texel;
+        const b = Math.round((P.x * uu.x + P.y * uu.y + P.z * uu.z) / texel) * texel;
+        const d = P.x * f.x + P.y * f.y + P.z * f.z;
+        const cx = rr.x * a + uu.x * b + f.x * d, cy = rr.y * a + uu.y * b + f.y * d, cz = rr.z * a + uu.z * b + f.z * d;
+        this.sun.target.position.set(cx, cy, cz);
+        this.sun.position.set(cx + this.sunOffset.x, cy + this.sunOffset.y, cz + this.sunOffset.z);
+      }
       // nearest fixtures get the real lights
       this._lightT = (this._lightT || 0) - dt;
       if (this._lightT <= 0) {

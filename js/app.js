@@ -481,8 +481,8 @@
       case "ramps": done = ev === "zone" && data === "p_platform"; break;
     }
     if (done) {
-      if (step.id === "try30") toast(isFixed("p_door30") ? "With the fix, the doorway is wide enough. You roll through." : "30 inches is too narrow for a wheelchair. That's why the CHEC asks for at least 32.", "info");
-      if (step.id === "go36") toast("36 inches: plenty of room. You roll right through.", "good");
+      if (step.id === "try30") toast(isFixed("p_door30") ? "With the fix, the clear opening is 32 inches. You roll through." : "30 inches clear is too narrow for a wheelchair. That's why the CHEC asks for at least 32.", "info");
+      if (step.id === "go36") toast("32 inches clear: just enough room. You roll right through.", "good");
       if (step.id === "lowvision") toast("Low vision is different for everyone. Here it's blurry, with weak contrast, and dim light makes it worse.", "info", 7000);
       if (step.id === "ramps") toast("The 1:12 ramp works. The 1:8 ramp is too steep to push up.", "good");
       P.step++;
@@ -518,14 +518,18 @@
             </span>
           </button>`;
         }).join("")}
-        <div class="place locked ${hasReward("luxury") ? "unlocked" : ""}" role="group" aria-label="The penthouse">
-          ${PICS.penthouse}
-          <span class="txt">
-            <span class="name">The penthouse ${hasReward("luxury") ? '<span class="tag new">Unlocked</span>' : '<span class="tag">Locked</span>'}</span>
-            <span class="where">Luxury apartment</span>
-            <span class="blurb">${hasReward("luxury") ? "You earned it. This luxury apartment is being built now. Check back soon." : "Score 100% on any inspection to unlock a luxury apartment to inspect."}</span>
-          </span>
-        </div>
+        ${AI.LOCATIONS.penthouse ? (() => {
+          const L = AI.LOCATIONS.penthouse, got = hasReward("luxury");
+          return `<button class="place reward ${got ? "unlocked" : ""}" data-act="brief" data-arg="penthouse">
+            ${PICS.penthouse}
+            <span class="txt">
+              <span class="name">${esc(L.name)} ${got ? '<span class="tag new">Unlocked</span>' : '<span class="tag">Reward · sneak peek</span>'}</span>
+              <span class="where">${esc(L.where)}</span>
+              <span class="blurb">${esc(L.blurb)}${got ? "" : " Score 100% on any inspection to earn it for good. You can look around now."}</span>
+              <span class="meta">${L.spots.length} spots · ${esc(L.lists)}${S.finished.penthouse ? ' · <span class="done">Done ✓</span>' : ""}${AI.progress && AI.progress.best.penthouse ? ` · Best: ${AI.progress.best.penthouse.points} of ${AI.progress.best.penthouse.max}` : ""}</span>
+            </span>
+          </button>`;
+        })() : ""}
       </div>
       <p class="note">${esc(T.disclaimer)}</p>
       <div class="endnav"><button data-act="title">Title screen</button><button data-act="practice">Practice room</button></div>

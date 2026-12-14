@@ -57,7 +57,7 @@ const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
   const nSlides = await page.evaluate(() => AI.SLIDES.length);
   for (let i = 0; i < nSlides; i++) { await check("slide " + (i + 1)); if (i < nSlides - 1) await act("slideNext"); }
   await act("select"); await check("place select");
-  for (const id of ["university", "zoo", "museum"]) { await act("brief", id); await check("brief: " + id); }
+  for (const id of ["university", "zoo", "museum", "penthouse"]) { await act("brief", id); await check("brief: " + id); }
   await act("startP1", "museum");
   await sleep(800);
   await check("phase 1 HUD");

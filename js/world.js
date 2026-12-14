@@ -203,9 +203,9 @@
         if (o.edge) {
           // contrast strip on the front edge of each step
           const e = dir > 0 ? (axis === "x" ? ax0 : az0) + run * i : (axis === "x" ? ax1 : az1) - run * i;
-          const e2 = e + dir * 0.06;
-          if (axis === "x") this.box(Math.min(e, e2), top, az0, Math.max(e, e2), top + 0.003, az1, o.edge, { solid: false, shadow: false });
-          else this.box(ax0, top, Math.min(e, e2), ax1, top + 0.003, Math.max(e, e2), o.edge, { solid: false, shadow: false });
+          const e2 = e + dir * (o.edgeW || 0.06);
+          if (axis === "x") this.box(Math.min(e, e2), top, az0, Math.max(e, e2), top + 0.006, az1, o.edge, { solid: false, shadow: false });
+          else this.box(ax0, top, Math.min(e, e2), ax1, top + 0.006, Math.max(e, e2), o.edge, { solid: false, shadow: false });
         }
       }
     }
@@ -682,6 +682,21 @@
           const g2 = g.clone();
           g2.translate(0, -h / 2, 0);
           this.addGeom(g2, m, { worldUV: false });
+        }
+        // a continuous invisible barrier along the whole run, so nobody squeezes between the posts,
+        // steps through the gap under the rail, or hops over it and falls off a ramp or a stair
+        if (o.solid !== false) {
+          const flat = Math.abs(bx - ax) < 1e-3 || Math.abs(bz - az) < 1e-3;
+          const run = Math.hypot(bx - ax, bz - az);
+          const pieces = Math.max(1, Math.ceil(run / (flat ? 0.6 : 0.2)));
+          const th = 0.07;
+          for (let k = 0; k < pieces; k++) {
+            const t0 = k / pieces, t1 = (k + 1) / pieces;
+            const x0 = ax + (bx - ax) * t0, x1 = ax + (bx - ax) * t1;
+            const z0 = az + (bz - az) * t0, z1 = az + (bz - az) * t1;
+            const y0 = ay + (by - ay) * t0, y1 = ay + (by - ay) * t1;
+            this.solid(Math.min(x0, x1) - th, Math.min(y0, y1) - 0.05, Math.min(z0, z1) - th, Math.max(x0, x1) + th, Math.max(y0, y1) + h + 0.1, Math.max(z0, z1) + th, { name: "railing" });
+          }
         }
       }
     }

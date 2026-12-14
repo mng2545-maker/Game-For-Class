@@ -20,7 +20,12 @@ const ROUTES = {
     rosa: [[0.5, 32], [0.5, 20], [0.5, -2.5], [0.5, -9.5], [0, -11], [0, -13.2], [-11, -13.8], [-21, -13.8], [-24, -14], [-32.3, -16]],
   },
 };
+ROUTES.penthouse = {
+  maya: [[0, 4.6], [0, 1.6], ["click", 0, 0.2], [0, -1.6], [-3.2, -3.6], [-7.5, -3.8], [-3, -3.6], [0, -6.5], [0, -11.5], [3.9, -12], [5, -12.7], ["click", 5, -13.9], [5, -14.8], [5, -16.5], [5, -14.8], [5, -12.7], [9.5, -10.5], [10.5, -4.5], [13.2, -4.5], [14, -3.5], [17, -3.5], [17.6, -2.2], [18.4, -0.7]],
+  rosa: [[0, 4.6], [-1.3, 1.5], [0, 1.6], ["click", 0, 0.2], [0, -1.6], [0, -6.5], [0, -11.5], [4, -12], [5, -12.4], ["click", 5, -13.9], [5, -14.8], [5, -16.5], [5, -12.5], [9.5, -10.5], [10.5, -4.5], [13.5, -4.5], [14, -3.5], [17, -3.5], [17.6, -2.2], [17.6, -1.2]],
+};
 const ALL_FIXES = {
+  penthouse: { phPanel: "buttons", phPlaque: "large", phDoor: "hinges", phIsland: "lower", phGlass: "decal", phSill: "bevel", phHall: "led", phPath: "move", phVanity: "wallsink" },
   // the cheapest working fix for each barrier ($3,175 here)
   university: { curb: "movebox", sidewalk: "patch", heavydoor: "closer", glassdoor: "decal", table: "movetable", elevdoors: "timer", rearexit: "bevel", lighting: "led", cabinet: "planter", signs: "newsigns", bathdoor: "hinges", grabbars: "bars" },
   zoo: { zoosign: "newsign", zoopole: "band", zooslope: "path", zoostairs: "strips", zoodark: "lights", zoogravel: "stabilize", zoograb: "bar" },
@@ -129,7 +134,7 @@ async function visit(loc, who, fixes, verbose) {
   const args = process.argv.slice(2);
   const runs = [];
   if (args.length) runs.push([args[0], args[1], args[2] === "all" ? ALL_FIXES[args[0]] : JSON.parse(args[2] || "{}")]);
-  else for (const loc of ["university", "zoo", "museum"]) for (const who of ["maya", "rosa"]) for (const fx of [{}, ALL_FIXES[loc]]) runs.push([loc, who, fx]);
+  else for (const loc of ["university", "zoo", "museum", "penthouse"]) for (const who of ["maya", "rosa"]) for (const fx of [{}, ALL_FIXES[loc]]) runs.push([loc, who, fx]);
   let allErrors = [];
   for (const [loc, who, fixes] of runs) {
     const tag = `${loc} ${who} ${Object.keys(fixes).length ? "with fixes" : "no fixes"}`;

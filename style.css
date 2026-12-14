@@ -281,9 +281,6 @@ body.reduce-motion #fade { transition-duration: 0.12s !important; }
 .tier .what small { display: block; color: var(--muted); }
 .tag.new { background: var(--yellow); color: #111; }
 .pro-badge { display: inline-block; vertical-align: middle; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.25rem 0.7rem; border-radius: 999px; color: #2a1d00; background: linear-gradient(135deg, #ffe27a, #d9a520); box-shadow: 0 2px 8px rgba(217, 165, 32, 0.45); }
-.place.locked { display: flex; flex-direction: column; border-radius: var(--radius); border: 2px dashed var(--line); overflow: hidden; opacity: 0.8; }
-.place.locked.unlocked { border-style: solid; border-color: var(--yellow); opacity: 1; }
-.place.locked:not(.unlocked) .pic { filter: grayscale(0.7) brightness(0.7); }
 #panel button.coat { display: inline-flex; align-items: center; gap: 0.5rem; }
 .swatch { display: inline-block; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.6); }
 #pet-name { font: inherit; padding: 0.55rem 0.8rem; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); color: inherit; width: min(100%, 18rem); }
@@ -449,3 +446,6 @@ body.reduce-motion #fade { transition-duration: 0.12s !important; }
 .intro.still *, .intro.still *::before, .intro.still *::after,
 body.reduce-motion .intro *, body.reduce-motion .intro *::before, body.reduce-motion .intro *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .intro *, .intro *::before, .intro *::after { animation: none !important; transition: none !important; } }
+
+#screen button.place.reward { border-style: dashed; }
+#screen button.place.reward.unlocked { border-style: solid; border-color: var(--yellow); }

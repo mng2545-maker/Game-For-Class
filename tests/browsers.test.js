@@ -92,7 +92,7 @@ async function play(name, driver, T) {
   T.check(`${name}: the title screen shows`, await js(() => !document.querySelector("#screen").hidden && /Access Inspector/.test(document.querySelector("#screen").textContent)));
   await js(() => AI.setSetting("quality", "low"));
 
-  for (const loc of ["university", "zoo", "museum"]) {
+  for (const loc of ["university", "zoo", "museum", "penthouse"]) {
     await js((l) => AI.debug.startP1(l), loc);
     const ready = await until(() => AI.debug.S.phase === "p1" && document.querySelector("#panel").hidden && !document.querySelector("#hud").hidden);
     await sleep(600);

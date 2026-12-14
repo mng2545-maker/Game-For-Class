@@ -58,7 +58,7 @@ const { launch, openGame, suite, sleep } = require("./lib");
   await sleep(1300);
   await drive(-2.5, -4.5, 0, 2.5); await sleep(1300);
   await drive(2.5, -4.5, 0, 3); await sleep(1300);
-  T.check("wheelchair fits the 36-inch door", (await page.evaluate(() => AI.engine.player.z)) < -7);
+  T.check("wheelchair fits the 32-inch-clear door", (await page.evaluate(() => AI.engine.player.z)) < -7);
   await page.keyboard.press("Digit3"); await sleep(1300);
   T.check("key 3 switches to low vision", (await page.evaluate(() => AI.engine.player.mode)) === "lowvision");
   const g = await page.evaluate(() => AI.debug.S.loc.spots.find((s) => s.id === "p_light").goto);

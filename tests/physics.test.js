@@ -30,7 +30,7 @@ const PI = Math.PI;
 
   // practice room
   await t("practice: chair blocked by 30-inch door", ["practice", "chair", -2.5, -3.5, 0, 3000], (p) => p.z > -5.9);
-  await t("practice: chair fits through 36-inch door", ["practice", "chair", 2.5, -3.5, 0, 3000], (p) => p.z < -7);
+  await t("practice: chair fits through the 32-inch-clear door", ["practice", "chair", 2.5, -3.5, 0, 3000], (p) => p.z < -7);
   await t("practice: walking fits through 30-inch door", ["practice", "walk", -2.5, -3.5, 0, 2500], (p) => p.z < -7);
   await t("practice: chair climbs 1:12 ramp", ["practice", "chair", 5.9, 5.3, 0, 4500], (p) => p.y > 0.25);
   await t("practice: chair can't climb 1:8 ramp", ["practice", "chair", 4.25, 4.0, 0, 4000], (p) => p.y < 0.1);
@@ -66,7 +66,32 @@ const PI = Math.PI;
   await t("museum: chair blocked by display case", ["museum", "chair", -14, -14.2, PI / 2, 4000], (p) => p.x > -16.9);
   await t("museum: walking passes display case", ["museum", "walk", -14, -13.8, PI / 2, 4000], (p) => p.x < -20);
   await t("museum fix: case moved", ["museum", "chair", -14, -14.2, PI / 2, 5000, { msCase: "move" }], (p) => p.x < -20.5);
+  await t("museum: walking reaches the front doors up the middle", ["museum", "walk", 0, -1, 0, 5000], (p) => p.y > 0.85 && p.z < -8.6);
+  // the ramp rail is a continuous wall: no squeezing between posts, no hopping over it
+  await t("museum: ramp rail keeps a walker on the ramp", ["museum", "walk", 25.5, -3, -PI / 2, 3000], (p) => p.x < 26.9);
+  await t("museum: ramp rail keeps a wheelchair on the ramp", ["museum", "chair", 25.5, -3, -PI / 2, 3000], (p) => p.x < 26.9);
+  {
+    const p = await page.evaluate(() => {
+      const E = AI.engine; E.setMode("walk"); E.place(25.6, -3.3, -Math.PI / 2); E.keys = { KeyW: true };
+      for (let i = 0; i < 10; i++) { E.wantJump = true; E.simulate(0.35); }
+      E.keys = {}; const P = E.player; return { x: +P.x.toFixed(2), y: +P.y.toFixed(3), z: +P.z.toFixed(2) };
+    });
+    T.check("museum: jumping at the ramp rail does not clear it", p.x < 26.9 && p.y > 0.4, p);
+  }
   await t("museum: chair into restroom", ["museum", "chair", 17.3, -13.5, 0, 3000], (p) => p.z < -17.5);
+
+  // penthouse (every doorway is judged by its clear opening with the door open)
+  await t("penthouse: chair blocked by the 30-inch front door", ["penthouse", "chair", 0, 2, 0, 3000], (p) => p.z > -0.1);
+  await t("penthouse fix: offset hinges (32 in clear)", ["penthouse", "chair", 0, 2, 0, 3500, { phDoor: "hinges" }], (p) => p.z < -2);
+  await t("penthouse fix: new door (32 in clear)", ["penthouse", "chair", 0, 2, 0, 3500, { phDoor: "widen" }], (p) => p.z < -2);
+  await t("penthouse: chair blocked by the hallway bench", ["penthouse", "chair", 13.3, -3.5, -PI / 2, 3000], (p) => p.x < 14.4);
+  await t("penthouse: walking passes the hallway bench", ["penthouse", "walk", 13.3, -3.5, -PI / 2, 3000], (p) => p.x > 18);
+  await t("penthouse fix: bench moved", ["penthouse", "chair", 13.3, -3.5, -PI / 2, 3500, { phPath: "move" }], (p) => p.x > 18);
+  await t("penthouse: chair blocked by the terrace sill", ["penthouse", "chair", 5, -12, 0, 3000], (p) => p.z > -13.8);
+  await t("penthouse: walking steps over the sill", ["penthouse", "walk", 5, -12, 0, 3000], (p) => p.z < -15);
+  await t("penthouse fix: ramps on the sill", ["penthouse", "chair", 5, -12, 0, 4000, { phSill: "bevel" }], (p) => p.z < -15);
+  await t("penthouse fix: flat sill", ["penthouse", "chair", 5, -12, 0, 3500, { phSill: "flat" }], (p) => p.z < -15);
+  await t("penthouse: terrace rail keeps you on the terrace", ["penthouse", "walk", 0, -17, 0, 4000], (p) => p.z > -19.95);
 
   // Falling out of the world puts you back on solid ground.
   // (This uses the real game loop, which records a safe point every half second.)

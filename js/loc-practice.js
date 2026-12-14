@@ -5,9 +5,10 @@
   const IN = AI.IN;
 
   const DOOR30 = { x: -2.5, z: -6 };
-  const DOOR36 = { x: 2.5, z: -6 };
+  const DOOR32 = { x: 2.5, z: -6 };
   const PI = Math.PI;
-  const doorWidth = (fixes) => (fixes.p_door30 === "widen" ? 36 : fixes.p_door30 === "hinges" ? 32 : 30) * IN;
+  // Every doorway here is described by its clear opening: the space left with the door swung open 90 degrees.
+  const doorWidth = (fixes) => (fixes.p_door30 === "widen" || fixes.p_door30 === "hinges" ? 32 : 30) * IN;
 
   AI.LOCATIONS.practice = {
     id: "practice",
@@ -23,14 +24,14 @@
       // main room
       W.room(-7, -6, 7, 6, {
         h: 3, floor: "tileFloor", wall: "paintWhite", ceil: "#f1efe9", base: "#5d5a55",
-        holes: { n: [W.hole(DOOR30.x, doorWidth(fixes)), W.hole(DOOR36.x, 36 * IN)] },
+        holes: { n: [W.hole(DOOR30.x, doorWidth(fixes)), W.hole(DOOR32.x, 32 * IN)] },
       });
       // back hallway
       W.room(-7, -11, 7, -6, { h: 3, floor: "carpetBlue", wall: "paintDark", ceil: "#d9d5cc", skip: ["s"], base: "#2c2a2a" });
       W.door({ x: DOOR30.x, z: DOOR30.z, axis: "x", width: doorWidth(fixes), hinge: -1, swing: -1, open: true, name: "d30", offset: fixes.p_door30 === "hinges" });
-      W.door({ x: DOOR36.x, z: DOOR36.z, axis: "x", width: 36 * IN, hinge: 1, swing: -1, open: true, name: "d36" });
-      W.sign(DOOR30.x, 2.45, -5.89, 0.5, 0.2, 0, { bg: "#1a1a1a", fg: "#ffffff", lines: [{ text: fixes.p_door30 === "widen" ? "36 in" : fixes.p_door30 === "hinges" ? "32 in" : "30 in", size: 0.6, bold: true }] });
-      W.sign(DOOR36.x, 2.45, -5.89, 0.5, 0.2, 0, { bg: "#1a1a1a", fg: "#ffffff", lines: [{ text: "36 in", size: 0.6, bold: true }] });
+      W.door({ x: DOOR32.x, z: DOOR32.z, axis: "x", width: 32 * IN, hinge: 1, swing: -1, open: true, name: "d36" });
+      W.sign(DOOR30.x, 2.45, -5.89, 0.5, 0.2, 0, { bg: "#1a1a1a", fg: "#ffffff", lines: [{ text: fixes.p_door30 === "widen" || fixes.p_door30 === "hinges" ? "32 in" : "30 in", size: 0.6, bold: true }] });
+      W.sign(DOOR32.x, 2.45, -5.89, 0.5, 0.2, 0, { bg: "#1a1a1a", fg: "#ffffff", lines: [{ text: "32 in", size: 0.6, bold: true }] });
 
       // two ramps up to a platform on the east side
       const top = 0.3;
@@ -63,7 +64,7 @@
         W.pb(x0 + bw, 0.003, z1 - bw - 0.03, x1 - bw, 0.006, z1 - bw, "gold", { shadow: false });
         W.pb(x0 + bw, 0.003, z0 + bw, x0 + bw + 0.03, 0.006, z1 - bw, "gold", { shadow: false });
         W.pb(x1 - bw - 0.03, 0.003, z0 + bw, x1 - bw, 0.006, z1 - bw, "gold", { shadow: false });
-        const doors = [[DOOR30.x - 0.62, DOOR30.x + 0.62], [DOOR36.x - 0.62, DOOR36.x + 0.62]];
+        const doors = [[DOOR30.x - 0.62, DOOR30.x + 0.62], [DOOR32.x - 0.62, DOOR32.x + 0.62]];
         const dado = (axis, c, a0, a1, side, gaps) => {
           W.band(axis, c, a0, a1, 0.1, 0.95, 0.02, side, "slate", { shadow: false, gaps });
           W.band(axis, c, a0, a1, 0.95, 1.0, 0.045, side, "cream", { shadow: false, gaps });
@@ -115,14 +116,14 @@
         hit: [DOOR30.x - 0.5, 0, DOOR30.z - 0.3, DOOR30.x + 0.5, 2.2, DOOR30.z + 0.3],
         see: "A doorway into the back hallway. The door is propped open.",
         tool: "tape",
-        reading: "30 inches",
-        readingText: "With the door open, the doorway measures 30 inches wide.",
+        reading: "30 inches clear",
+        readingText: "With the door open, the clear opening is 30 inches wide. The door itself is about 32 inches wide.",
         measure: { a: [DOOR30.x - 15 * IN, 1.0, DOOR30.z + 0.12], b: [DOOR30.x + 15 * IN, 1.0, DOOR30.z + 0.12], label: "30 in" },
         checklist: [{ id: "CHEC-M #23", text: "The doorway measures at least 32 inches wide." }],
         barrier: true,
         affects: ["maya"],
         fixes: [
-          { id: "widen", label: "Widen the doorway to 36 inches", cost: 1500, works: true },
+          { id: "widen", label: "Replace it with a 36-inch door (gives 32 inches clear)", cost: 1500, works: true },
           { id: "hinges", label: "Install offset hinges (gains about 2 inches)", cost: 100, works: true },
           { id: "none", label: "Do nothing", cost: 0, works: false },
         ],
@@ -132,14 +133,14 @@
         id: "p_door36",
         name: "Right doorway",
         group: "Practice room",
-        pos: [DOOR36.x, 2.3, DOOR36.z + 0.3],
-        goto: [DOOR36.x, -3.4, 0, -0.1],
-        hit: [DOOR36.x - 0.55, 0, DOOR36.z - 0.3, DOOR36.x + 0.55, 2.2, DOOR36.z + 0.3],
+        pos: [DOOR32.x, 2.3, DOOR32.z + 0.3],
+        goto: [DOOR32.x, -3.4, 0, -0.1],
+        hit: [DOOR32.x - 0.55, 0, DOOR32.z - 0.3, DOOR32.x + 0.55, 2.2, DOOR32.z + 0.3],
         see: "A second doorway into the back hallway.",
         tool: "tape",
-        reading: "36 inches",
-        readingText: "The doorway measures 36 inches wide.",
-        measure: { a: [DOOR36.x - 18 * IN, 1.0, DOOR36.z + 0.12], b: [DOOR36.x + 18 * IN, 1.0, DOOR36.z + 0.12], label: "36 in" },
+        reading: "32 inches clear",
+        readingText: "With the door open, the clear opening is 32 inches wide. The door itself is about 34 inches wide.",
+        measure: { a: [DOOR32.x - 16 * IN, 1.0, DOOR32.z + 0.12], b: [DOOR32.x + 16 * IN, 1.0, DOOR32.z + 0.12], label: "32 in clear" },
         checklist: [{ id: "CHEC-M #23", text: "The doorway measures at least 32 inches wide." }],
         barrier: false,
         fixes: [

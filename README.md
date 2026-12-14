@@ -4,17 +4,18 @@ A first-person 3D browser game about accessibility, built for a class on the Ame
 
 ## How it works
 
-1. **CHEC 101.** The game opens with a seven-scene, captioned, keyboard-operable animated intro (about 90 seconds, drawn entirely in code) that follows Maya and Rosa, lets players try a 30 vs 32 inch doorway, and respects Reduce motion; narration is optional, off by default, and can be skipped at any time. Then a short lesson on why the Community Health Environment Checklist exists and how to use it. Then a practice room where you measure doorways, roll a wheelchair up two ramps and check the light in a dim hallway.
+1. **CHEC 101.** The game opens with a seven-scene, captioned, keyboard-operable animated intro (about 90 seconds, drawn entirely in code) that follows Maya and Rosa, lets players try a 30 vs 32 inch doorway (doorways are judged by their clear opening, with the door open 90 degrees), and respects Reduce motion; narration is optional, off by default, and can be skipped at any time. Then a short lesson on why the Community Health Environment Checklist exists and how to use it. Then a practice room where you measure doorways, roll a wheelchair up two ramps and check the light in a dim hallway.
 2. **Pick a place.**
    - **Maple Court Apartments**: based on my accessibility audit of a real building. Spots tagged "From my real audit" come from that audit.
    - **Riverbend Zoo**: the front gate, a steep hill, the sea lion overlook, a dark railroad underpass and a family restroom.
    - **Hillcrest Art Museum**: a street crossing, the grand front steps, a sunny sculpture hall, a dim hallway, a painting gallery and a restroom.
+   - **Aurora Penthouse** (a reward place, open for a sneak peek before you earn it): a private elevator lobby, a front door, a great room with a kitchen island and a glass wall, a terrace door, a dim hallway and a spa bathroom.
 3. **Phase 1: Inspect.** Walk around and find each yellow **?** marker. For each one, pick the right tool (tape measure, force gauge, light meter, angle finder, stopwatch, or look and listen), then **use it on the thing itself**: click one end of a doorway, then the other, and the tape stretches between them and reads out as you go. Check the reading against the real CHEC item and decide whether it passes. (**Settings → Measure for me** skips the aiming.) Then choose fixes. Each one adds to a running repair bill on screen, so you see what accessibility costs the people who manage the building. You get an audit report with a CHEC score before and after your fixes.
 4. **Phase 2: Walk through it.** Play as **Maya**, who uses a manual wheelchair, and then as **Rosa**, who has low vision. You move the way they do. Narrow gaps, ledges, steep slopes and heavy doors stop Maya. Dim light and glare blur Rosa's view. Each barrier you missed or didn't fix costs energy.
-   **Rewards.** Your inspection score unlocks rewards: **50%** a pet (a dog or cat that follows you; point at it and click to say hello), **75%** the Pro Inspector kit (a gold badge on your reports, a laser measure, and a safety vest for your pet), **100%** a luxury apartment to inspect.
+   **Rewards.** Your inspection score unlocks rewards: **50%** a pet (a dog or cat that follows you; point at it and click to say hello), **75%** the Pro Inspector kit (a gold badge on your reports, a laser measure, and a safety vest for your pet), **100%** the luxury penthouse for good (you can open it for a look before then).
 5. **Wrap-up.** Results, a "Two views" comparison of what you saw and what they lived, what the fixes cost, a "Who's responsible?" activity and discussion questions.
 
-All three places are made up: their names, layouts, measurements and barriers were invented for teaching. The only exception is the apartment spots tagged "From my real audit", which are things I found at a real building. The game says so on the place-selection screen and the sources page.
+All four places are made up: their names, layouts, measurements and barriers were invented for teaching. The only exception is the apartment spots tagged "From my real audit", which are things I found at a real building. The game says so on the place-selection screen and the sources page.
 
 ## Controls
 
@@ -71,6 +72,7 @@ All sound is made in code. There are no sound files. You hear footsteps that cha
 | `js/loc-university.js` | Maple Court Apartments |
 | `js/loc-zoo.js` | Riverbend Zoo |
 | `js/loc-museum.js` | Hillcrest Art Museum |
+| `js/loc-penthouse.js` | Aurora Penthouse |
 | `js/intro.js` | The animated, captioned CHEC 101 intro |
 | `js/people.js` | The visitors and other people: faces, hair, outfits and props |
 | `js/decor.js` | Scenery detail: trees, ponds, a waterfall, marble, mouldings and posters |

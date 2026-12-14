@@ -7,7 +7,7 @@ const { launch, openGame, suite } = require("./lib");
   const browser = await launch();
   const { page, errors } = await openGame(browser, { width: 900, height: 560 });
 
-  for (const loc of ["university", "zoo", "museum"]) {
+  for (const loc of ["university", "zoo", "museum", "penthouse"]) {
     const r = await page.evaluate((loc) => {
       const D = AI.debug, L = AI.LOCATIONS[loc];
       const all = {};
@@ -59,7 +59,7 @@ const { launch, openGame, suite } = require("./lib");
   T.check(`people: ${ppl.kinds} looks build with no errors (most triangles in one person: ${ppl.maxTris})`, ppl.bad.length === 0 && ppl.kinds === 3 * (await page.evaluate(() => AI.people.KINDS.length)), ppl.bad);
   T.check("people: every person is under 2,400 triangles", ppl.heavy.length === 0, ppl.heavy);
   T.check("people: the shared palette has room to spare", ppl.rows.colours < ppl.rows.capacity * 0.6, ppl.rows);
-  for (const loc of ["university", "zoo", "museum"]) {
+  for (const loc of ["university", "zoo", "museum", "penthouse"]) {
     const r = await page.evaluate((loc) => {
       AI.debug.startP1(loc);
       const W = AI.engine.world, mat = AI.people.palette().mat;
@@ -134,7 +134,7 @@ const { launch, openGame, suite } = require("./lib");
     };
     const out = {};
     try {
-      for (const loc of ["university", "zoo", "museum"]) {
+      for (const loc of ["university", "zoo", "museum", "penthouse"]) {
         rec = [];
         AI.debug.startP1(loc);
         const L = rec; rec = null;
@@ -151,14 +151,14 @@ const { launch, openGame, suite } = require("./lib");
     } finally { proto.box = orig; }
     return out;
   });
-  for (const loc of ["university", "zoo", "museum"]) T.check(`${loc}: no two floors, ceilings or roofs share a height (they would flicker)`, fights[loc].length === 0, fights[loc]);
+  for (const loc of ["university", "zoo", "museum", "penthouse"]) T.check(`${loc}: no two floors, ceilings or roofs share a height (they would flicker)`, fights[loc].length === 0, fights[loc]);
 
   // Leak check: load every place 3 times; GPU geometry/texture counts must not grow.
   const counts = await page.evaluate(async () => {
     const out = [];
     for (let round = 0; round < 3; round++) {
       const row = {};
-      for (const loc of ["university", "zoo", "museum"]) {
+      for (const loc of ["university", "zoo", "museum", "penthouse"]) {
         AI.debug.startP1(loc);
         await new Promise((r) => setTimeout(r, 200));
         const m = AI.engine.renderer.info.memory;
@@ -168,7 +168,7 @@ const { launch, openGame, suite } = require("./lib");
     }
     return out;
   });
-  const grew = ["university", "zoo", "museum"].some((l) => counts[2][l] > counts[1][l] + 2);
+  const grew = ["university", "zoo", "museum", "penthouse"].some((l) => counts[2][l] > counts[1][l] + 2);
   T.check("no GPU memory growth across reloads", !grew, counts);
 
   // The title screen, after all that, still works.

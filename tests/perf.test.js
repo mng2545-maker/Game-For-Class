@@ -37,7 +37,7 @@ const BUDGET = {
   const rows = [];
 
   for (const quality of ["low", "medium", "high"]) {
-    for (const loc of ["university", "zoo", "museum"]) {
+    for (const loc of ["university", "zoo", "museum", "penthouse"]) {
       await ev((q) => AI.setSetting("quality", q), quality);
       await ev((l) => AI.debug.startP1(l), loc);
       await page.waitForFunction(() => AI.debug.S.phase === "p1" && document.querySelector("#panel").hidden && !document.querySelector("#hud").hidden, null, { timeout: 30000 });

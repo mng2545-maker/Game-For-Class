@@ -95,10 +95,12 @@ const T = suite("play");
   T.check("the pet stays home when you play as a visitor", await ev(() => { const D = AI.debug; D.ACTS.p2intro("maya"); D.ACTS.startP2("maya"); return !AI.engine.world.picks.some((p) => p.type === "pet"); }));
 
   // ---------------------------------------------------------------- the penthouse card
-  const card = await ev(() => { AI.debug.ACTS.select(); const c = document.querySelector(".place.locked"); return c ? { unlocked: c.classList.contains("unlocked"), text: c.textContent.replace(/\s+/g, " ").trim() } : null; });
-  T.check("the place list shows the unlocked penthouse", card && card.unlocked && /penthouse/i.test(card.text), card);
+  const card = await ev(() => { AI.debug.ACTS.select(); const c = document.querySelector(".place.reward"); return c ? { unlocked: c.classList.contains("unlocked"), button: c.tagName === "BUTTON", text: c.textContent.replace(/\s+/g, " ").trim() } : null; });
+  T.check("the place list shows the unlocked penthouse as a button", card && card.unlocked && card.button && /penthouse/i.test(card.text), card);
   await ev(() => { AI.progress.rewards = {}; AI.saveProgress(); AI.debug.ACTS.select(); });
-  T.check("before 100% the penthouse says how to unlock it", /Score 100%/.test(await ev(() => document.querySelector(".place.locked").textContent)));
+  T.check("before 100% the penthouse says how to earn it, and you can still open it", /Score 100%/.test(await ev(() => document.querySelector(".place.reward").textContent)) && await ev(() => document.querySelector(".place.reward").tagName === "BUTTON"));
+  T.check("clicking the penthouse card opens its briefing", await ev(() => { document.querySelector(".place.reward").click(); return /Aurora Penthouse/.test(document.querySelector("#screen h1").textContent); }));
+  T.check("the penthouse can be inspected from its briefing", await ev(() => { AI.debug.ACTS.startP1("penthouse"); return AI.debug.S.phase === "p1" && AI.debug.S.loc.id === "penthouse" && AI.debug.S.loc.spots.length > 5; }));
 
   // ---------------------------------------------------------------- measuring in the room
   await ev(() => { localStorage.clear(); AI.progress.rewards = {}; AI.progress.pet = undefined; AI.saveProgress(); AI.setSetting("autoMeasure", false); });

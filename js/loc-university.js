@@ -897,7 +897,7 @@
 
       // ---- apartment interior (3B and 3D share this layout)
       const U = UX;
-      const bathW = fixes.bathdoor === "widen" ? 36 : fixes.bathdoor === "hinges" ? 32 : 30;
+      const bathW = fixes.bathdoor === "widen" || fixes.bathdoor === "hinges" ? 32 : 30; // clear opening, door open 90 degrees
       W.floor(U - 2, -10, U + 10, 2, 0, "wood");
       W.room(U, -8, U + 8, 0, { h: 2.7, wall: "paintBeige", outer: "paintBeige", ceil: "#f2efe8", base: "#ffffff", holes: { s: [W.hole(U + 1.5, 34 * IN)], w: [{ a0: -3.5, a1: -1.5, b0: 0.9, b1: 2.2 }] } });
       W.window("z", U + 0.11, -3.5, -1.5, 0.9, 2.2, 1, { glass: "#a8c8e0" });
@@ -1343,14 +1343,14 @@
         see: "The doorway into the apartment's bathroom. The door is open.",
         tool: "tape",
         reading: "30 inches",
-        readingText: "With the door open, the bathroom doorway measures 30 inches wide.",
+        readingText: "With the door open, the clear opening of the bathroom doorway is 30 inches wide.",
         measure: { a: [UX + 5.8 - 15 * IN, 1.0, -3.9], b: [UX + 5.8 + 15 * IN, 1.0, -3.9], label: "30 in" },
         tryIt: "press 2 and try to roll in.",
         checklist: [{ id: "CHEC-M #39", text: "Entrance and stall doorways measure at least 32 inches wide." }],
         barrier: true,
         affects: ["maya"],
         fixes: [
-          { id: "widen", label: "Widen the doorway", cost: 1500, works: true, smooth: { maya: "The doorway is wide. You roll into the bathroom easily." } },
+          { id: "widen", label: "Replace it with a 36-inch door (gives 32 inches clear)", cost: 1500, works: true, smooth: { maya: "The new door gives you 32 inches. You roll into the bathroom easily." } },
           { id: "hinges", label: "Install offset hinges (gains about 2 inches)", cost: 100, works: true, smooth: { maya: "The offset hinges swing the door out of the way. The doorway is just wide enough, and you roll through." } },
           DO_NOTHING,
         ],
@@ -1358,7 +1358,7 @@
         encounter: {
           maya: {
             title: "You don't fit",
-            text: "The bathroom doorway is only 30 inches wide. Your wheelchair doesn't fit.",
+            text: "The bathroom doorway has only 30 inches of clear width. Your wheelchair doesn't fit.",
             options: [
               { label: "Transfer to a desk chair with your friend's help", cost: 3, help: "in the bathroom", do: (api) => api.E.teleport(UX + 6.2, -5.0, PI / 4) },
               { label: "Leave without reaching your goal", leave: "Maya couldn't get into the bathroom and went home before dinner." },
