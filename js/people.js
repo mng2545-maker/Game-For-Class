@@ -135,7 +135,7 @@
   const uOf = (f) => (0.5 + clamp((f - FLO) / (FHI - FLO), 0, 1) * (PW - 1)) / PW;
 
   // ------------------------------------------------------------------ colours to pick from
-  const SKIN = ["#f6d6c0", "#eebf99", "#d9a074", "#c0865a", "#9c633f", "#74452a", "#52301f"];
+  const SKIN = ["#f6d6c0", "#eebf99", "#d9a074", "#c0865a", "#a06840", "#7d4d30", "#5e3a28"];
   const SKIN_W = [2, 3, 3, 3, 3, 2.4, 2];
   const HAIRC = {
     black: "#1d1713", dark: "#34241a", brown: "#5a3b26", chestnut: "#7a4b2b", auburn: "#8c3f23",
@@ -199,7 +199,6 @@
       }
       this.parts[this.region].push({ P, N, U, I, n });
       this.tris += I.length / 3;
-      if (window.__pdbg) window.__pdbg.push([this.region, I.length / 3, hex]);
     }
     // Sphere / ellipsoid.
     ball(hex, px, py, pz, rx, ry = rx, rz = rx, o = {}) {
@@ -591,7 +590,7 @@
     B.region = "head";
     B.off.set(0, h.cy, 0);
     // head, ears, nose
-    B.put(headGeo(h), skin, B.X(0, 0, 0), 0.9, 1.04);
+    B.put(headGeo(h), skin, B.X(0, 0, 0), 0.96, 1.1);
     for (const sd of [-1, 1]) B.ball(shade(skin, 0.94), sd * 0.97 * R * h.rx, -0.04 * R, -0.06 * R, 0.1 * R, 0.19 * R, 0.14 * R, { w: 5, h: 3, rz: sd * 0.12, lo: 0.9, hi: 1.0 });
     surf(h, 0, h.ny * R);
     B.ball(shade(skin, 0.93), 0, h.ny * R, SURF.z + 0.012 * (R / 0.15), 0.1 * R * h.nw, 0.085 * R * h.nw, 0.1 * R * h.nw, { w: 6, h: 4, lo: 0.9, hi: 1.02 });
@@ -780,7 +779,7 @@
     } else if (L.top === "hoodie") {
       B.ball(shade(L.shirt, 0.92), 0, 1.4 * s, -0.07 * s, 0.1 * s, 0.062 * s, 0.085 * s, { w: 8, h: 5 });
       B.lathe(shade(L.shirt, 0.86), [[0.066 * s, 1.4 * s], [0.088 * s, 1.41 * s], [0.082 * s, 1.445 * s], [0.062 * s, 1.44 * s]], { seg: 10, sz: 0.9, lo: 0.8, hi: 1.0 });
-      B.pillow(shade(L.shirt, 0.88), 0, 0.99 * s, 0.098 * s * dp * 1.08, 0.2 * s, 0.1 * s, 0.05 * s, { r: 0.3 });
+      B.box(shade(L.shirt, 0.9), 0, 0.99 * s, 0.1 * s * dp * 1.08, 0.2 * s, 0.1 * s, 0.03 * s, { rx: -0.1, lo: 0.95 });
       for (const sd of [-1, 1]) B.tube(L.skin === L.shirt ? "#fff" : "#efe9de", [sd * 0.025 * s, 1.4 * s, 0.108 * s], [sd * 0.03 * s, 1.22 * s, 0.14 * s], 0.006 * s, 0.006 * s, { radial: 4, cap: 1 });
     }
   }
@@ -886,7 +885,7 @@
     B.tube(shade(c, 0.9), [-0.16 * s, 1.0 * s, 0.06 * s], [0.16 * s, 1.0 * s, 0.06 * s], 0.012 * s, 0.012 * s, { radial: 4, cap: 1, lo: 1 });
     B.tube(shade(c, 0.9), [-0.15 * s, 1.0 * s, 0.05 * s], [-0.15 * s, 1.0 * s, -0.1 * s], 0.014 * s, 0.014 * s, { radial: 4, cap: 1 });
     B.ball(shade(c, 0.9), 0, 1.0 * s, -0.148 * s, 0.05 * s, 0.025 * s, 0.018 * s, { w: 5, h: 3 });
-    B.pillow(shade(c, 0.9), 0, 0.82 * s, 0.17 * s * dp * 1.0, 0.17 * s, 0.11 * s, 0.014 * s, { r: 0.25 });
+    B.box(shade(c, 0.9), 0, 0.82 * s, 0.17 * s * dp * 1.0, 0.17 * s, 0.11 * s, 0.014 * s, { lo: 0.95 });
     if (L.badge) B.cyl("#f2efe6", -0.08 * s, 1.19 * s, 0.19 * s * dp, 0.032 * s, 0.01 * s, { rx: PI / 2, radial: 8, rz2: 0.02 * s });
   };
   EXTRA.vest = (B, L, D) => {
@@ -900,7 +899,7 @@
     const s = D.s;
     B.region = "body";
     B.cyl("#e0c050", 0.075 * s, 1.2 * s, 0.1 * s * D.dp * 1.2, 0.028 * s, 0.01 * s, { rx: PI / 2, radial: 8, rz2: 0.03 * s });
-    for (const sd of [-1, 1]) B.pillow(shade(L.shirt, 0.7), sd * 0.16 * s, 1.35 * s, 0.0, 0.07 * s, 0.014 * s, 0.1 * s, { r: 0.3 });
+    for (const sd of [-1, 1]) B.box(shade(L.shirt, 0.7), sd * 0.165 * s, 1.355 * s, 0.0, 0.07 * s, 0.014 * s, 0.1 * s, { rz: sd * -0.25, lo: 0.95 });
     // radio at the belt
     B.box("#26282b", -0.15 * s, 0.95 * s, 0.04 * s, 0.05 * s, 0.1 * s, 0.035 * s);
   };
