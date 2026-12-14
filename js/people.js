@@ -12,7 +12,7 @@
     still is merged into a single draw call for the whole place.
   - A person is made of three merged pieces (body, head, eyes), so a person that moves
     (named, or one of the few "hero" people near the start) costs 3 draw calls, not 60.
-  - Every person is about 1,000 to 1,700 triangles.
+  - A person is about 1,200 to 1,800 triangles; the ones with a bike, stroller or rollator, up to about 2,300.
 
   Options (all optional): skin, shirt, pants, hair (hex colours); kind ("casual", "student", "elder",
   "kid", "apron", "barista", "cyclist", "gardener", "courier", "stroller", "docent", "guard",
