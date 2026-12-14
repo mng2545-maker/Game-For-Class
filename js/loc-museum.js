@@ -13,17 +13,7 @@
 
   // ------------------------------------------------------------------ helpers
   function painting(W, x, y, z, w, h, rotY, seed, style) {
-    const c = Math.cos(rotY), s = Math.sin(rotY);
-    const tex = AI.paintingTexture(seed, style);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.06), AI.mat("#8a6a2f", { rough: 0.4, metal: 0.5 }));
-    frame.position.set(x + s * 0.03, y, z + c * 0.03);
-    frame.rotation.y = rotY;
-    frame.castShadow = true;
-    W.root.add(frame);
-    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
-    pic.position.set(x + s * 0.062, y, z + c * 0.062);
-    pic.rotation.y = rotY;
-    W.root.add(pic);
+    W.paintingX(x, y, z, w, h, rotY, seed, style, { light: true });
   }
 
   // A small wall label beside a painting. Big and at eye level once the labels are fixed.
@@ -101,7 +91,7 @@
       W.floor(-1.2, 34.4, 1.2, 35, 0.01, "sidewalk");
       W.box(-1.45, -0.15, 32, -1.2, 0.012, 34.4, "#d9d6cf", { solid: false });
       W.box(1.2, -0.15, 32, 1.45, 0.012, 34.4, "#d9d6cf", { solid: false });
-      for (let x = -66; x <= 66; x += 11) W.tree(x, 41 + ((x * 7) % 5), 1.3);
+      for (let x = -66; x <= 66; x += 11) W.treeX(x, 41 + ((x * 7) % 5), 1.3, 0, { lod: 1 });
       W.car(-5, 23.6, PI / 2, "#405a74", -0.15);
       W.car(14, 29.5, -PI / 2, "#c9c4ba", -0.15);
 
@@ -134,16 +124,24 @@
 
       // ---- the plaza on top of the hill
       W.floor(-40, -8.5, 34, 18, 0.01, "pavers");
+      // a compass inlaid in the paving, centered in front of the stairs (flat, a few millimeters high)
+      W.ring(0, 0.0135, 5, 4.5, 4.7, "stoneLt");
+      W.ring(0, 0.0135, 5, 3.7, 3.82, "brick");
+      W.ring(0, 0.0135, 5, 0, 0.9, "brick");
+      W.ring(0, 0.0145, 5, 0.9, 1.1, "stoneLt");
+      W.pb(-0.12, 0.01, -1.4, 0.12, 0.0135, 11.4, "stoneLt", { shadow: false });
+      W.pb(-5.4, 0.01, 4.9, 5.4, 0.0135, 5.1, "stoneLt", { shadow: false });
+      for (const a of [PI / 4, -PI / 4]) W.pb(-3.6, 0.01, 4.93, 3.6, 0.0138, 5.07, "brick", { shadow: false, ry: a });
       W.box(-15, 0.01, 4.5, -11, 1.4, 7.5, "limestone");
-      const knot = new THREE.TorusKnotGeometry(0.95, 0.3, 160, 18, 2, 3);
+      const knot = new THREE.TorusKnotGeometry(0.95, 0.3, 100, 12, 2, 3);
       knot.translate(-13, 2.75, 6);
       W.addGeom(knot, AI.mat("#7a5a32", { metal: 0.85, rough: 0.35 }), { worldUV: false });
       W.box(9.5, 0.01, 11.6, 16.5, 1.0, 12.4, "limestone");
       W.sign(13, 0.52, 12.42, 6.6, 0.8, 0, { bg: "#ece4d4", fg: "#2a2622", lines: [{ text: "HILLCREST ART MUSEUM", size: 0.42, bold: true }] }, { backing: false });
-      for (const [x, z] of [[-30, 12], [-24, 4], [-30, -2], [26, 12], [30, 4], [29, -4], [-36, 6], [33, 14]]) W.tree(x, z, 1.3, 0.01);
+      for (const [x, z] of [[-30, 12], [-24, 4], [-30, -2], [26, 12], [30, 4], [29, -4], [-36, 6], [33, 14]]) W.treeX(x, z, 1.3, 0.01, { conifers: 0.12 });
       W.bench(-6, 10, 0, 0.01);
       W.bench(6, 10, 0, 0.01);
-      for (const x of [-10, 10]) W.lamp(x, 16, 0.01, { h: 4.2, mat: "#1f2326" });
+      for (const x of [-10, 10]) W.lampX(x, 16, 0.01, { h: 4.2 });
       W.person(-7.4, 4.2, 0.4, { shirt: "#8e44ad" });
       W.person(7.2, 2.4, -0.3, { shirt: "#e67e22", pants: "#34495e", hair: "#a0522d" });
 
@@ -159,21 +157,40 @@
       W.wall("z", 24, -40, -8.5, 0, F + 10, 0.4, ["paintGallery", "limestone"], [W.hole(-14, 36 * IN, 2.13, F)]);
       W.box(-34.5, F + 10, -40.5, 24.5, F + 10.6, -8.0, "#cbbfa8", { solid: false });
       for (const [a, b] of hallWin) W.window("x", -8.29, a, b, F + 4.2, F + 9.0, 1, { frame: "#3a3530", glass: "glass" });
-      // windows on the east wing
-      for (let x = 13.5; x < 23; x += 3) for (const y of [F + 1.2, F + 5.4]) W.window("x", -8.29, x, x + 1.4, y, y + 2.6, 1, { frame: "#3a3530" });
+      // windows on the east wing, and matching ones on the west wing
+      for (let x = 13.5; x < 23; x += 3) for (const y of [F + 1.2, F + 5.4]) { W.window("x", -8.29, x, x + 1.4, y, y + 2.6, 1, { frame: "#3a3530" }); W.windowTrim("x", -8.3, x, x + 1.4, y, y + 2.6, 1); }
+      for (let x = -32.5; x < -10; x += 3) for (const y of [F + 1.2, F + 5.4]) { W.window("x", -8.29, x, x + 1.4, y, y + 2.6, 1, { frame: "#3a3530" }); W.windowTrim("x", -8.3, x, x + 1.4, y, y + 2.6, 1); }
+      // a base course, a string course between the window rows, and a cornice under the roof
+      W.band("x", -8.3, -34.2, -12, 0, 0.55, 0.1, 1, "stoneDk");
+      W.band("x", -8.3, 12, 24.2, 0, 0.55, 0.1, 1, "stoneDk");
+      W.band("x", -8.3, -34.2, -8.4, F + 4.5, F + 4.66, 0.08, 1, "stoneLt");
+      W.band("x", -8.3, 8.4, 24.2, F + 4.5, F + 4.66, 0.08, 1, "stoneLt");
+      W.cornice("x", -8.3, -34.2, -8.4, F + 10, 1);
+      W.cornice("x", -8.3, 8.4, 24.2, F + 10, 1);
+      W.cornice("z", 24.2, -39.8, -8.3, F + 10, 1);
+      W.band("z", 24.2, -39.8, -8.3, F + 4.5, F + 4.66, 0.08, 1, "stoneLt");
       // portico: columns, beam and the inscription
       for (const x of [-7, -4.2, -1.4, 1.4, 4.2, 7]) {
         W.box(x - 0.6, F, -7.6, x + 0.6, F + 0.35, -6.4, "limestone");
-        W.cyl(x, F + 0.35, -7.0, 0.45, 7.0, "#e4dccb", { seg: 20, rTop: 0.4 });
+        W.columnX(x, F + 0.35, -7.0, 0.45, 7.0, 0.4);
         W.box(x - 0.6, F + 7.35, -7.6, x + 0.6, F + 7.7, -6.4, "limestone", { solid: false });
       }
       W.box(-8.4, F + 7.7, -8.3, 8.4, F + 9.2, -6.2, "limestone", { solid: false });
+      W.pediment(0, F + 9.2, -8.3, -6.2, 8.8, 2.6);
+      W.band("x", -6.2, -8.5, 8.5, F + 7.62, F + 7.72, 0.14, 1, "stoneLt");
       W.sign(0, F + 8.45, -6.18, 14, 0.7, 0, { bg: "#d9cfbd", fg: "#5a5146", lines: [{ text: "DEDICATED TO ART AND FREE TO ALL", size: 0.55, bold: true }] }, { backing: false });
       // balustrades along the portico edge beside the stairs
       for (const [a, b] of [[-12, -8.4], [8.4, 12]]) {
         W.box(a, F, -6.2, b, F + 0.95, -6.0, "limestone");
         W.box(a, 0, -6.05, b, F, -6.0, "limestone", { solid: false });
+        W.pb(a - 0.04, F + 0.95, -6.26, b + 0.04, F + 1.02, -5.94, "stoneLt", { shadow: false });
+        W.pb(a - 0.04, F - 0.06, -6.26, b + 0.04, F + 0.1, -5.94, "stoneDk", { shadow: false });
       }
+      // planting beds along the front of both wings, and low hedges between them and the portico
+      W.flowerbedX(-33, -8.3, -24, -6.9, 0.01);
+      W.flowerbedX(-21.5, -8.3, -13, -6.9, 0.01, { colors: ["fWhite", "fPink", "fPurple", "fYellow"] });
+      W.flowerbedX(13, -8.3, 21.5, -6.9, 0.01, { colors: ["fWhite", "fPink", "fPurple", "fYellow"] });
+      for (const x of [-11.3, 11.3, -9.6, 9.6]) W.urn(x, F + 1.02, -6.1, 0.95, "topiary");
 
       // ---- grand front stairs
       W.stairs(-8, -6, 8, -3.9, "z", -1, 0.01, F, 6, "limestone");
@@ -219,7 +236,23 @@
 
       // ---- Sculpture Hall
       const matte = fixes.msGlare === "shades";
-      W.floor(-11.9, -29.9, 11.9, -8.7, F + 0.002, matte ? AI.mat("marble", { rough: 0.7 }) : "marble", { thick: 0.05 });
+      W.floor(-11.9, -29.9, 11.9, -8.7, F + 0.002, matte ? AI.mat("marbleCheck", { rough: 0.7 }) : "marbleCheck", { thick: 0.05, surf: matte ? undefined : "tile" });
+      {
+        // an inlaid border of dark marble with brass lines, and a round medallion under the chandelier
+        const hy = F + 0.002, bx0 = -11.4, bx1 = 11.4, bz0 = -29.4, bz1 = -9.15, bw = 0.55;
+        const dark = AI.mat("marbleDark", matte ? { rough: 0.7 } : {});
+        W.box(bx0, hy, bz0, bx1, hy + 0.004, bz0 + bw, dark, { solid: false, shadow: false });
+        W.box(bx0, hy, bz1 - bw, bx1, hy + 0.004, bz1, dark, { solid: false, shadow: false });
+        W.box(bx0, hy, bz0 + bw, bx0 + bw, hy + 0.004, bz1 - bw, dark, { solid: false, shadow: false });
+        W.box(bx1 - bw, hy, bz0 + bw, bx1, hy + 0.004, bz1 - bw, dark, { solid: false, shadow: false });
+        for (const [x0, z0, x1, z1] of [[bx0, bz0, bx1, bz1], [bx0 + bw, bz0 + bw, bx1 - bw, bz1 - bw]]) {
+          W.pb(x0, hy + 0.003, z0, x1, hy + 0.0055, z0 + 0.04, "gold", { metal: true, shadow: false });
+          W.pb(x0, hy + 0.003, z1 - 0.04, x1, hy + 0.0055, z1, "gold", { metal: true, shadow: false });
+          W.pb(x0, hy + 0.003, z0, x0 + 0.04, hy + 0.0055, z1, "gold", { metal: true, shadow: false });
+          W.pb(x1 - 0.04, hy + 0.003, z0, x1, hy + 0.0055, z1, "gold", { metal: true, shadow: false });
+        }
+        W.medallionX(0, hy + 0.0045, -19, 2.4, matte ? AI.mat("medallion", { rough: 0.7 }) : "medallion");
+      }
       W.wall("z", -12, -30, -8.5, F, F + 10, 0.3, ["paintGallery", "paintGallery"], [{ a0: -15, a1: -13.4, b0: F - 0.01, b1: F + 3.0 }]);
       W.wall("z", 12, -30, -8.5, F, F + 10, 0.3, ["paintGallery", "paintGallery"], [{ a0: -16, a1: -12, b0: F - 0.01, b1: F + 3.0 }]);
       W.wall("x", -30, -12, 12, F, F + 10, 0.3, ["paintGallery", "paintGallery"], [W.hole(0, 1.8, 3.0, F)]);
@@ -249,6 +282,47 @@
       }
       W.bench(-3.5, -22.5, 0, F, { noBack: true, len: 2.0 });
       W.bench(3.5, -22.5, 0, F, { noBack: true, len: 2.0 });
+      // hall dressing: paneled lining, pilasters, a crown molding, paintings, a chandelier, ropes and potted palms
+      {
+        const hx0 = -11.85, hx1 = 11.85, hz0 = -29.85, hz1 = -8.7, wh = 0.92;
+        const gW = [[-15, -13.4]], gE = [[-16, -12]], gN = [[-1.05, 1.05]], gS = [[-1.0, 1.0]];
+        W.wainscotX("z", hx0, hz0, hz1, F, wh, 1, "wainscotGreen", gW);
+        W.wainscotX("z", hx1, hz0, hz1, F, wh, -1, "wainscotGreen", gE);
+        W.wainscotX("x", hz0, hx0, hx1, F, wh, 1, "wainscotGreen", gS);
+        W.wainscotX("x", hz1, hx0, hx1, F, wh, -1, "wainscotGreen", gN);
+        W.band("z", hx0, hz0, hz1, F + wh, F + wh + 0.05, 0.07, 1, "stoneLt", { gaps: gW, shadow: false });
+        W.band("z", hx1, hz0, hz1, F + wh, F + wh + 0.05, 0.07, -1, "stoneLt", { gaps: gE, shadow: false });
+        W.band("x", hz0, hx0, hx1, F + wh, F + wh + 0.05, 0.07, 1, "stoneLt", { gaps: gS, shadow: false });
+        W.band("x", hz1, hx0, hx1, F + wh, F + wh + 0.05, 0.07, -1, "stoneLt", { gaps: gN, shadow: false });
+        W.crown(hx0, hz0, hx1, hz1, F + 10);
+        W.baseboards(hx0, hz0, hx1, hz1, F, "stoneLt", { w: gW, e: gE, n: gS, s: gN }, 0.17);
+        for (const z of [-10.3, -17.3, -21.5, -25.7]) W.pilaster("z", hx0, z, 1, F, F + 9.7);
+        for (const z of [-10.3, -17.6, -21.5, -25.7]) W.pilaster("z", hx1, z, -1, F, F + 9.7);
+        for (const x of [-6.5, -2.9, 2.9, 6.5]) W.pilaster("x", hz0, x, 1, F, F + 9.7);
+        for (const x of [-9.8, -3.25, 3.25, 9.8]) W.pilaster("x", hz1, x, -1, F, F + 9.7);
+        // framed paintings between the pilasters
+        painting(W, hx0, F + 3.7, -19.4, 3.0, 2.1, PI / 2, 17, "landscape");
+        painting(W, hx0, F + 3.7, -23.6, 3.0, 2.1, PI / 2, 5, "dabs");
+        painting(W, hx0, F + 3.7, -27.7, 2.0, 2.1, PI / 2, 3, "portrait");
+        painting(W, hx1, F + 3.7, -19.6, 3.0, 2.1, -PI / 2, 11, "sea");
+        painting(W, hx1, F + 3.7, -23.6, 3.0, 2.1, -PI / 2, 13, "abstract");
+        painting(W, hx1, F + 3.7, -27.7, 2.0, 2.1, -PI / 2, 21, "portrait");
+        painting(W, -4.7, F + 3.7, hz0, 2.0, 2.1, 0, 9, "abstract");
+        painting(W, 4.7, F + 3.7, hz0, 2.0, 2.1, 0, 23, "sea");
+        // the doorway at the back: a molded frame
+        W.band("x", hz0, -1.12, 1.12, F + 3.0, F + 3.22, 0.1, 1, "stoneLt", { shadow: false });
+        W.band("x", hz0, -1.12, 1.12, F + 3.22, F + 3.34, 0.16, 1, "stone", { shadow: false });
+        W.band("x", hz0, -1.12, -0.97, F, F + 3.0, 0.1, 1, "stoneLt", { shadow: false });
+        W.band("x", hz0, 0.97, 1.12, F, F + 3.0, 0.1, 1, "stoneLt", { shadow: false });
+        W.chandelier(0, F + 10, -19, 1.15);
+        for (const [x, z] of [[-7, -19], [7, -19], [-7, -26], [7, -26]]) {
+          W.pedestalTrim(x, F, z, 1.2, 1.0);
+          W.roped(x - 1.55, z - 1.55, x + 1.55, z + 1.55, F);
+        }
+        W.cushion(-3.5, F, -22.5, 0, 2.0);
+        W.cushion(3.5, F, -22.5, 0, 2.0);
+        for (const [x, z] of [[-11.1, -9.5], [11.1, -9.5], [-11.1, -29.2], [11.1, -29.2], [-2.5, -29.3], [2.5, -29.3]]) W.pot(x, F, z, 1.3, "palm");
+      }
       W.person(-2.4, -24.2, 2.6, { shirt: "#2e86c1", y: F });
       W.person(8.4, -15.4, -2.2, { shirt: "#c0392b", pants: "#2c3e50", hair: "#d4a373", y: F });
 
@@ -263,6 +337,9 @@
         W.box(1.6, F + 0.82, -14.55, 2.15, F + 0.85, -14.05, "#2b2622", { solid: false });
         W.box(1.6, F + 0.6, -14.55, 1.65, F + 0.82, -14.05, "#2b2622", { solid: false });
       }
+      for (let i = 0; i < 3; i++) W.pb(-1.42 + i * 1.0, F + 0.14, -14.0, -0.58 + i * 1.0 + 0.1, F + 0.92, -13.97, "woodLt", { shadow: false });
+      W.pb(-1.6, F, -14.0, 1.6, F + 0.1, -13.96, "brass", { metal: true, shadow: false });
+      W.pot(1.25, F + 1.09, -14.35, 0.45, "flowers", "ceramic");
       for (let i = 0; i < 4; i++) W.box(-1.4 + i * 0.32, F + 1.07, -14.4, -1.15 + i * 0.32, F + 1.09, -14.1, i % 2 ? "#e8d8b0" : "#c9e0e8", { solid: false, shadow: false });
       W.person(0.3, -15.1, 0, { shirt: "#1f3d2d", pants: "#222", y: F });
       W.cyl(0, F + 3.2, -14.3, 0.01, 1.0, "#222", { solid: false, seg: 4 });
@@ -304,6 +381,8 @@
       W.box(-22, F + 3.5, -15.2, -12, F + 3.65, -13.2, "#d9d5cc", { solid: false });
       for (const x of [-20, -17, -14]) W.fixture(x, F + 3.5, -14.2, { type: "can", intensity: bright ? 7 : 1.2, glowI: bright ? 1.4 : 0.35, drop: 0.6 });
       W.area(-22, -15, -12, -13.4, bright ? { hemi: 0.45, exposure: 1.1, sun: 0.3, lux: 350 } : { hemi: 0.12, exposure: 1.1, sun: 0.3, lux: 90 });
+      W.band("x", -15.0, -21.9, -12.15, F, F + 0.14, 0.035, 1, "stoneDk", { shadow: false });
+      W.band("x", -13.4, -21.9, -12.15, F, F + 0.14, 0.035, -1, "stoneDk", { shadow: false });
       const caseAt = fixes.msCase === "move" ? [-29.5, -25.86, -27, -25.02] : [-19.5, -15.0, -17, -14.16];
       const [cx0, cz0, cx1, cz1] = caseAt;
       W.box(cx0, F, cz0, cx1, F + 0.85, cz1, "woodDark", { name: "case" });
@@ -311,7 +390,7 @@
       for (let i = 0; i < 3; i++) W.cyl(cx0 + 0.5 + i * 0.75, F + 0.85, (cz0 + cz1) / 2, 0.1, 0.22 + i * 0.05, ["#b5651d", "#2e6f8e", "#d4c19c"][i], { solid: false, name: "case_v" + i, rTop: 0.06 });
 
       // ---- painting gallery
-      W.floor(-33.8, -25.9, -22.1, -8.7, F + 0.002, "wood", { thick: 0.05 });
+      W.floor(-33.8, -25.9, -22.1, -8.7, F + 0.002, "parquet", { thick: 0.05, surf: "wood" });
       W.wall("x", -26, -34, -22, F, F + 5.5, 0.2, ["paintGallery", "paintGallery"]);
       W.wall("z", -22, -26, -8.5, F, F + 5.5, 0.2, ["paintGallery", "paintGallery"], [{ a0: -15, a1: -13.4, b0: F - 0.01, b1: F + 3.0 }]);
       W.box(-34, F + 5.5, -26, -22, F + 5.65, -8.5, "#f4f1ea", { solid: false });
@@ -337,6 +416,28 @@
       painting(W, -22.12, F + 1.9, -10.6, 1.6, 1.2, -PI / 2, 23, "sea");
       label(W, -22.11, -11.8, -PI / 2, "Harbor", big);
       W.bench(-28.2, -17, PI / 2, F, { noBack: true, len: 2.2 });
+      // gallery dressing: a rug, paneled lining, a crown molding, a cushion and corner palms
+      {
+        const gx0 = -33.8, gx1 = -22.1, gz0 = -25.9, gz1 = -8.7, wh = 0.92;
+        W.rugX(-31.6, -22.2, -24.3, -11.8, F + 0.006, "rugRed");
+        W.pb(-31.75, F + 0.003, -22.35, -24.15, F + 0.005, -22.2, "gold", { shadow: false });
+        const gE = [[-15, -13.4]];
+        W.wainscotX("z", gx0, gz0, gz1, F, wh, 1, "wainscot");
+        W.wainscotX("z", gx1, gz0, gz1, F, wh, -1, "wainscot", gE);
+        W.wainscotX("x", gz0, gx0, gx1, F, wh, 1, "wainscot");
+        W.wainscotX("x", gz1, gx0, gx1, F, wh, -1, "wainscot");
+        W.band("z", gx0, gz0, gz1, F + wh, F + wh + 0.05, 0.07, 1, "woodLt", { shadow: false });
+        W.band("z", gx1, gz0, gz1, F + wh, F + wh + 0.05, 0.07, -1, "woodLt", { gaps: gE, shadow: false });
+        W.band("x", gz0, gx0, gx1, F + wh, F + wh + 0.05, 0.07, 1, "woodLt", { shadow: false });
+        W.band("x", gz1, gx0, gx1, F + wh, F + wh + 0.05, 0.07, -1, "woodLt", { shadow: false });
+        W.crown(gx0, gz0, gx1, gz1, F + 5.5);
+        W.baseboards(gx0, gz0, gx1, gz1, F, "woodDk", { e: gE }, 0.15);
+        W.cushion(-28.2, F, -17, PI / 2, 2.2);
+        W.pot(-33.0, F, -25.1, 1.3, "palm");
+        W.pot(-22.9, F, -25.1, 1.3, "palm");
+        W.pot(-33.0, F, -9.6, 1.1, "flowers");
+        W.pot(-22.9, F, -9.6, 1.1, "flowers");
+      }
       W.person(-23.0, -24.6, -0.7, { shirt: "#1f1f1f", pants: "#1f1f1f", y: F });
       W.person(-29.6, -12.2, PI / 2 + 0.2, { shirt: "#c49a6c", hair: "#e0c080", y: F });
       W.sign(-21.88, F + 3.25, -14.2, 1.4, 0.36, PI / 2, { bg: "#2a2622", fg: "#efe6d6", lines: [{ text: "European Paintings", size: 0.42 }] }, { backing: false });
