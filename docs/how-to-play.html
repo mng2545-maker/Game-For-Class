@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Access Inspector: How to play</title>
+<style>
+  @page { size: Letter; margin: 0.55in 0.6in; }
+  :root { --ink: #1b2233; --muted: #51596b; --line: #d5d9e2; --accent: #f2b705; --accent-ink: #4a3600; --soft: #f5f6f9; --red: #c62828; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 auto; max-width: 8.1in; padding: 0.3in 0.3in 0.6in; font: 11pt/1.45 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: var(--ink); background: #fff; }
+  h1 { font-size: 30pt; line-height: 1.1; margin: 0 0 4pt; letter-spacing: -0.5pt; }
+  h2 { font-size: 17pt; margin: 22pt 0 8pt; padding-bottom: 4pt; border-bottom: 3px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 14pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 7pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 1.25em; }
+  li { margin-bottom: 3pt; }
+  .kicker { color: var(--accent-ink); font-weight: 700; text-transform: uppercase; letter-spacing: 1pt; font-size: 9pt; margin: 0 0 4pt; }
+  .lede { font-size: 12.5pt; color: var(--muted); margin-bottom: 10pt; }
+  .box { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 9pt 12pt; margin: 0 0 10pt; break-inside: avoid; }
+  .box h3 { margin-top: 0; }
+  .fill { display: inline-block; min-width: 3.4in; border-bottom: 1px solid var(--ink); height: 1em; vertical-align: baseline; }
+  kbd { display: inline-block; min-width: 1.5em; padding: 0 5pt; margin: 0 1pt; text-align: center; font: 600 9.5pt/1.5 ui-monospace, Consolas, Menlo, monospace; background: #fff; border: 1px solid #aab0bf; border-bottom-width: 2px; border-radius: 4px; }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6pt; margin: 0 0 8pt; padding: 0; list-style: none; counter-reset: s; }
+  .flow li { counter-increment: s; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 7pt 8pt; font-size: 9.5pt; line-height: 1.35; margin: 0; }
+  .flow li::before { content: counter(s); display: block; width: 18pt; height: 18pt; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 800; text-align: center; line-height: 18pt; margin-bottom: 4pt; }
+  .flow b { display: block; font-size: 10.5pt; margin-bottom: 1pt; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 8pt; font-size: 10.5pt; }
+  tr { break-inside: avoid; }
+  th, td { text-align: left; padding: 4pt 7pt; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--soft); font-size: 9.5pt; text-transform: uppercase; letter-spacing: 0.5pt; color: var(--muted); }
+  figure { margin: 6pt 0 10pt; break-inside: avoid; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+  figcaption { font-size: 9pt; color: var(--muted); margin-top: 3pt; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 9pt; margin: 6pt 0 10pt; break-inside: avoid; }
+  .pair figure { margin: 0; }
+  .step { break-inside: auto; }
+  figure img.fit { width: auto; max-width: 100%; max-height: var(--mh, 3.9in); margin: 0 auto; }
+  .pair figure img { width: 100%; max-height: none; }
+  .num { display: inline-block; width: 22pt; height: 22pt; line-height: 22pt; text-align: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 800; margin-right: 6pt; font-size: 12pt; }
+  .legend { list-style: none; padding: 0; margin: 4pt 0 8pt; counter-reset: l; }
+  .legend li { counter-increment: l; position: relative; padding-left: 24pt; margin-bottom: 3pt; }
+  .legend li::before { content: counter(l); position: absolute; left: 0; top: 1pt; width: 16pt; height: 16pt; line-height: 16pt; text-align: center; border-radius: 50%; background: var(--red); color: #fff; font-weight: 700; font-size: 9pt; }
+  .tag { display: inline-block; background: #fff3cd; border: 1px solid #e6c453; border-radius: 4px; padding: 0 5pt; font-size: 9pt; font-weight: 700; }
+  .note { border-left: 4px solid var(--accent); background: #fffaf0; padding: 6pt 10pt; margin: 0 0 9pt; font-size: 10pt; break-inside: avoid; }
+  footer { margin-top: 18pt; padding-top: 8pt; border-top: 1px solid var(--line); font-size: 9pt; color: var(--muted); }
+  .pb { break-before: page; }
+  .nb { break-before: avoid; }
+  .keep, .legend { break-inside: avoid; }
+  @media print { body { padding: 0; max-width: none; } }
+  @media (max-width: 640px) { .flow { grid-template-columns: 1fr 1fr; } .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <p class="kicker">Directions sheet</p>
+  <h1>Access Inspector: how to play</h1>
+  <p class="lede">A first-person 3D game about accessibility. You inspect a place for barriers with the <strong>CHEC</strong> checklists, decide what to fix while a running repair bill shows what it costs, then walk through the same place as two visitors who live with your choices.</p>
+</header>
+
+<section class="box">
+  <h3>Before you start</h3>
+  <ul>
+    <li><strong>Open the game:</strong> double-click <code>index.html</code> in the game folder, or open the web link your instructor gives you. It runs in an up-to-date Chrome, Edge, Firefox or Safari and works offline.</li>
+    <li><strong>Web link:</strong> <span class="fill"></span></li>
+    <li><strong>Best with</strong> a mouse and keyboard. A game controller works too, and touch screens have basic controls (see Controls).</li>
+    <li><strong>Sound on</strong> is nicer, but every sound has a caption (Settings → Sound), so you can play without it.</li>
+    <li>Your progress <strong>saves on this computer</strong> as you play. Close the tab any time and choose <strong>Continue</strong> on the title screen later.</li>
+  </ul>
+</section>
+
+<h2>The big picture</h2>
+<ol class="flow">
+  <li><b>Learn</b>A short animated story, seven slides and a practice room (CHEC 101).</li>
+  <li><b>Pick a place</b>An apartment building, a zoo or an art museum. A penthouse is a reward.</li>
+  <li><b>Inspect</b>Find every yellow ?, measure it, check it against the CHEC, choose fixes.</li>
+  <li><b>Walk through</b>Play as Maya (wheelchair), then Rosa (low vision).</li>
+  <li><b>Wrap up</b>Results, two views, who is responsible, and discussion questions.</li>
+</ol>
+
+<h2>Controls</h2>
+<table>
+  <tr><th>Action</th><th>Keyboard and mouse</th><th>Controller</th></tr>
+  <tr><td>Look around</td><td>Mouse (click the game view first). No mouse? <kbd>Z</kbd> <kbd>X</kbd> turn, <kbd>R</kbd> <kbd>F</kbd> look up and down.</td><td>Right stick</td></tr>
+  <tr><td>Move</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys. Hold <kbd>Shift</kbd> to go faster.</td><td>Left stick</td></tr>
+  <tr><td>Jump (walking only)</td><td><kbd>Space</kbd></td><td>RT</td></tr>
+  <tr><td>Inspect, open a door, press a button</td><td>Point the crosshair at it and click, or press <kbd>E</kbd> or <kbd>Enter</kbd></td><td>A</td></tr>
+  <tr><td>Switch how you move</td><td><kbd>1</kbd> walking, <kbd>2</kbd> wheelchair, <kbd>3</kbd> low vision (practice and Phase 1)</td><td>LB / RB</td></tr>
+  <tr><td>Checklist and "Go there"</td><td><kbd>C</kbd></td><td>Y</td></tr>
+  <tr><td>Show the controls</td><td><kbd>H</kbd></td><td>X</td></tr>
+  <tr><td>Hear what's around you</td><td><kbd>T</kbd></td><td>D-pad up</td></tr>
+  <tr><td>Pause menu</td><td><kbd>Esc</kbd></td><td>Start</td></tr>
+  <tr><td>Skip the practice room</td><td><kbd>P</kbd></td><td>Pause menu</td></tr>
+  <tr><td>Go home and end a visit (Phase 2)</td><td><kbd>G</kbd> pressed twice, or the <strong>Go home</strong> button</td><td>Pause menu</td></tr>
+</table>
+<p><strong>Phone or tablet:</strong> put your thumb on the left side of the screen and drag to move. Drag anywhere else to look. Tap a door, a button or a <strong>?</strong> to use it. The <strong>Menu</strong> button opens the pause menu. <strong>Change any key</strong> in Settings → Keys, and any controller button in Settings → Controller buttons.</p>
+<figure>
+  <img class="fit" style="--mh:3.5in" src="img/05-controls.jpg" alt="The in-game Controls panel, which lists every key and controller button.">
+  <figcaption>Press <kbd>H</kbd> any time to see this Controls panel, with your own keys if you changed them.</figcaption>
+</figure>
+
+<h2>Step by step</h2>
+
+<div class="step">
+<h3><span class="num">1</span>The title screen</h3>
+<p>The first time, choose <strong>Start with CHEC 101</strong>. <strong>Skip to choosing a place</strong> jumps past the lesson if you've done it. <strong>Settings</strong> and <strong>Rewards</strong> are here too. If you've played before, a <strong>Continue</strong> button takes you back to where you stopped. The "How to play" box lists the controls.</p>
+<figure>
+  <img class="fit" style="--mh:3.7in" src="img/01-title.jpg" alt="The Access Inspector title screen with the Start with CHEC 101 button and a How to play box.">
+</figure>
+</div>
+
+<div class="step">
+<h3><span class="num">2</span>Watch the intro, then read the slides</h3>
+<p>A short captioned animation (about 90 seconds) follows Maya and Rosa and shows why the CHEC matters. Use <strong>Next</strong>, <strong>Back</strong> and <strong>Pause</strong>, or press <kbd>Esc</kbd> to skip to the slides. <strong>Read aloud</strong> is off until you turn it on. Seven short slides then explain what the CHEC is. Choose <strong>Next</strong>, or <strong>Skip to practice</strong>.</p>
+<div class="pair">
+  <figure><img src="img/02-intro-doorway.jpg" alt="Intro scene 5: a tape measure shows a 30 inch doorway."><figcaption>Intro scene 5: why a doorway's width in inches matters.</figcaption></figure>
+  <figure><img src="img/03-slide.jpg" alt="Slide 1 of 7, Why does the CHEC exist?"><figcaption>Slide 1 of 7.</figcaption></figure>
+</div>
+</div>
+
+<div class="step">
+<h3><span class="num">3</span>The practice room</h3>
+<p>A small room to learn the moves with no pressure. Look with the mouse, walk with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, and follow the guide in the corner. You'll measure doorways with the tape, roll a wheelchair up two ramps (press <kbd>2</kbd>) and check the light in a dim hallway (press <kbd>3</kbd>). Press <kbd>1</kbd> to walk again. Already know the controls? Press <kbd>P</kbd> to skip.</p>
+<figure><img class="fit" style="--mh:3.4in" src="img/04-practice.jpg" alt="The practice room: a hallway with two doorways, a ramp and posters."></figure>
+</div>
+
+<div class="step">
+<h3><span class="num">4</span>Choose a place</h3>
+<p>Each place has its own barriers, a running repair bill and the same two visitors. Read the short briefing, then choose <strong>Start inspecting</strong>. Your best score at each place is saved on its card.</p>
+<ul>
+  <li><strong>Maple Court Apartments:</strong> sidewalk, entrance, lobby, elevator, hallway and an apartment.</li>
+  <li><strong>Riverbend Zoo:</strong> the front gate, a steep hill, a sea lion overlook, a dark underpass and a family restroom.</li>
+  <li><strong>Hillcrest Art Museum:</strong> a street crossing, front steps, a sculpture hall, a dim hallway, a gallery and a restroom.</li>
+  <li><strong>Aurora Penthouse</strong> <span class="tag">Reward</span> You can look around now. Scoring 100% on an inspection unlocks it for good.</li>
+</ul>
+<figure><img class="fit" style="--mh:3.3in" src="img/06-places.jpg" alt="The place picker with four cards: Maple Court Apartments, Riverbend Zoo, Hillcrest Art Museum and Aurora Penthouse."></figure>
+</div>
+
+<h2>Phase 1: inspect the place</h2>
+
+<div class="step keep">
+<h3><span class="num">A</span>Walk around and find the yellow ?</h3>
+<figure>
+  <img class="fit" style="--mh:3.8in" src="img/08-p1-walk.jpg" alt="First-person view of a sidewalk with a yellow question mark marker, a Click to inspect label and the on-screen buttons. Numbered red circles point to each part.">
+</figure>
+<ol class="legend">
+  <li><strong>Where you are.</strong> The place, the phase, your running <strong>repair bill</strong>, and how many spots you've inspected.</li>
+  <li><strong>How you move.</strong> <kbd>1</kbd> Walking, <kbd>2</kbd> Wheelchair, <kbd>3</kbd> Low vision. Switch any time to feel a spot the way Maya or Rosa would.</li>
+  <li><strong>A spot to inspect.</strong> Every yellow <strong>?</strong> is one. Find them all.</li>
+  <li><strong>Point and click.</strong> Put the crosshair on a <strong>?</strong>, a door or a button. A label says what clicking does. Click, or press <kbd>E</kbd>.</li>
+  <li><strong>Buttons.</strong> <strong>Checklist</strong> (<kbd>C</kbd>), <strong>Help</strong> (<kbd>H</kbd>) and <strong>Menu</strong> (<kbd>Esc</kbd>).</li>
+</ol>
+</div>
+
+<div class="step">
+<h3><span class="num">B</span>Pick the right tool</h3>
+<p>Each spot needs one tool: a <strong>tape measure</strong> (width, height, distance), <strong>force gauge</strong> (how hard a door is to open), <strong>light meter</strong> (how bright), <strong>angle finder</strong> (how steep), <strong>stopwatch</strong> (how long) or <strong>look and listen</strong>. Pick the wrong one and the game tells you what it can't answer. Try another.</p>
+<figure><img class="fit" style="--mh:3.6in" src="img/09-tools.jpg" alt="The inspect panel for Sidewalk to the entrance, with six tool buttons."></figure>
+</div>
+
+<div class="step">
+<h3><span class="num">C</span>Use the tool on the thing itself</h3>
+<p>The panel closes and you measure for real. For the tape, <strong>click one end</strong> of what you're measuring, then <strong>the other end</strong>. The tape stretches between the two points and reads out as it goes. Stuck, or using a screen reader or switch controls? Choose <strong>Measure for me</strong>, or turn on <strong>Settings → Measure for me</strong> to skip the aiming for good.</p>
+<div class="pair">
+  <figure><img src="img/10-measuring.jpg" alt="The game asking you to click one end of what you're measuring, with Measure for me and Cancel buttons."><figcaption>Aim and click one end, then the other. Or choose <strong>Measure for me</strong>.</figcaption></figure>
+  <figure><img src="img/10b-tape.jpg" alt="A yellow tape measure on the sidewalk showing the raised edge of a slab."><figcaption>The tape reads out as it stretches.</figcaption></figure>
+</div>
+</div>
+
+<div class="step">
+<h3><span class="num">D</span>Check the reading against the CHEC</h3>
+<p>The panel shows your reading and the CHEC items for that spot. Decide: <strong>Yes, it passes</strong> or <strong>No, it's a barrier</strong>. The game tells you if you were right and why.</p>
+<figure><img class="fit" style="--mh:3.8in" src="img/11-reading.jpg" alt="The reading, 1 inch, with two CHEC items and the buttons Yes it passes and No it's a barrier."></figure>
+</div>
+
+<div class="step">
+<h3><span class="num">E</span>Choose a fix and watch the bill</h3>
+<p>For a barrier, pick a fix, or do nothing. Each fix shows its cost, and the total adds up in the <strong>repair bill</strong> at the top left, so you can see what accessibility costs the people who manage a building. Some options cost $0, like reporting a problem to the city. What you choose shows up in Phase 2. <em>Fix costs are simplified game estimates, not real quotes.</em></p>
+<figure><img class="fit" style="--mh:3.8in" src="img/13-fix-bill.jpg" alt="Fix choices: Patch the sidewalk for $1,500, Report it to the city for $0, Do nothing for $0. The repair bill reads $1,500."></figure>
+</div>
+
+<div class="step">
+<h3><span class="num">F</span>Use the checklist, then finish</h3>
+<p>Press <kbd>C</kbd> any time to see every spot, what you've done and what you've spent. <strong>Go there</strong> moves you to a spot. When every spot is inspected, choose <strong>Finish inspection</strong>.</p>
+<figure><img class="fit" style="--mh:3.6in" src="img/14-checklist.jpg" alt="The checklist panel listing spots grouped by area, each with a Go there button."></figure>
+</div>
+
+<div class="step">
+<h3><span class="num">G</span>Read your audit report</h3>
+<p>The report shows a <strong>CHEC score before and after your fixes</strong> (CHEC-M for mobility, CHEC-LV for low vision), your inspection score and the rewards you've earned.</p>
+<ul>
+  <li><strong>50%:</strong> a pet that follows you (point at it and click to say hello).</li>
+  <li><strong>75%:</strong> the Pro Inspector kit: a gold badge on your reports, a laser measure and a safety vest for your pet.</li>
+  <li><strong>100%:</strong> the Aurora Penthouse, for good.</li>
+</ul>
+<figure><img class="fit" style="--mh:2.9in" src="img/15-report.jpg" alt="The audit report with CHEC scores going from 25 to 100 and 29 to 100, and the three rewards."></figure>
+</div>
+
+<h2>Phase 2: walk through it as Maya and Rosa</h2>
+
+<div class="step">
+<p>Now you play the visitors, and you live with your choices. <strong>Maya</strong> uses a manual wheelchair. <strong>Rosa</strong> has low vision. Each visit has a goal list and <strong>10 energy</strong>. Every barrier you missed, or didn't fix, costs energy. A fix that works lets them through smoothly. Narrow gaps, ledges, steep slopes and heavy doors stop Maya. Dim light and glare blur Rosa's view.</p>
+<div class="pair">
+  <figure><img src="img/16-p2-intro.jpg" alt="The Play as Maya briefing with her goal list."><figcaption>Each visit starts with who the visitor is and what she wants to do.</figcaption></figure>
+  <figure><img src="img/18-p2-rosa.jpg" alt="Rosa's view of a hallway: dim and blurry."><figcaption>Rosa's view: dim and blurry.</figcaption></figure>
+</div>
+<figure>
+  <img class="fit" style="--mh:3.6in" src="img/17-p2-maya.jpg" alt="Maya's view of a sidewalk with a raised edge, with numbered red circles on the on-screen display.">
+</figure>
+<ol class="legend">
+  <li><strong>Who you're playing</strong> and your <strong>energy</strong> (10 squares).</li>
+  <li><strong>How you're moving.</strong> Maya rolls, Rosa has low vision. You can't switch in a visit.</li>
+  <li><strong>Goal list.</strong> Do the steps in order: get into the building, take the elevator, and so on.</li>
+  <li><strong>Go home</strong> ends the visit early. Press <kbd>G</kbd> twice, or click the button.</li>
+</ol>
+</div>
+
+<div class="step">
+<h3>When you reach a barrier</h3>
+<p>A panel shows what's in the way and your options. Each option shows what it costs in energy, and some end the visit. If you ran out of energy, or went home, the visit ends and you see what the visitor ran into.</p>
+<figure><img class="fit" style="--mh:3.0in" src="img/17b-encounter.jpg" alt="An encounter panel: The curb cut is blocked. The one option costs 2 energy."></figure>
+</div>
+
+<div class="step">
+<h3>Pause, get unstuck, change settings</h3>
+<p>Press <kbd>Esc</kbd> for the pause menu. <strong>Stuck? Go back to the start point</strong> fixes a bad corner. <strong>Restart</strong> and <strong>Quit</strong> ask first. Switching to another tab pauses the game.</p>
+<figure><img class="fit" style="--mh:3.0in" src="img/19-pause.jpg" alt="The Paused menu with Resume, Settings, Controls, Stuck, Restart and Quit."></figure>
+</div>
+
+<h2>Wrap-up</h2>
+<p>After both visits, five short screens close the loop: <strong>Results</strong>, <strong>Two views</strong> (what you saw as the inspector compared with what Maya and Rosa lived), <strong>Insights</strong>, <strong>Who's responsible?</strong> (for each barrier, choose the landlord, the city or the law) and <strong>Discussion</strong> questions for class.</p>
+<div class="pair">
+  <figure><img src="img/20-two-views.jpg" alt="The Two views table comparing what the inspector found with what Maya and Rosa experienced."><figcaption>Two views.</figcaption></figure>
+  <figure><img src="img/20b-who.jpg" alt="The Who's responsible screen with buttons for The landlord, The city and The law."><figcaption>Who's responsible?</figcaption></figure>
+</div>
+
+<h2>Settings</h2>
+<p>Open <strong>Settings</strong> from the title screen or the pause menu. Changes save on this computer right away.</p>
+<ul>
+  <li><strong>Controls:</strong> walking speed, look speed (turn it down if one swipe sends you to the ceiling), invert up and down, Measure for me, controller layout.</li>
+  <li><strong>Display:</strong> graphics quality, field of view, text size (Normal, Large, Larger) and a frame-rate counter. <strong>Test this computer</strong> runs a 20-second speed test and tells you if the game runs smoothly here.</li>
+  <li><strong>Motion:</strong> head bob and <strong>Reduce motion</strong>.</li>
+  <li><strong>Sound:</strong> volumes, and captions for sounds.</li>
+  <li><strong>Keys</strong> and <strong>Controller buttons:</strong> move any action to any key or button.</li>
+</ul>
+<div class="pair">
+  <figure><img src="img/21-settings.jpg" alt="The Settings screen: walking speed, look speed, graphics quality and the speed test."><figcaption>Settings.</figcaption></figure>
+  <figure><img src="img/22-settings-keys.jpg" alt="The Keys section of Settings, listing each action with its key, including Go home and end a visit."><figcaption>Settings → Keys.</figcaption></figure>
+</div>
+
+<h2>If something goes wrong</h2>
+<table>
+  <tr><th>Problem</th><th>Try this</th></tr>
+  <tr><td>The mouse won't look around</td><td>Click the game view first. Or use <kbd>Z</kbd> <kbd>X</kbd> to turn and <kbd>R</kbd> <kbd>F</kbd> to look up and down.</td></tr>
+  <tr><td>The view turns too fast or too slow</td><td>Settings → <strong>Look speed</strong>.</td></tr>
+  <tr><td>I'm stuck in a corner, or fell</td><td><kbd>Esc</kbd> → <strong>Stuck? Go back to the start point</strong>.</td></tr>
+  <tr><td>I can't click the <strong>?</strong></td><td>Walk closer, put the crosshair right on it, then click or press <kbd>E</kbd>. The <strong>Checklist</strong> (<kbd>C</kbd>) has a <strong>Go there</strong> button for every spot.</td></tr>
+  <tr><td>It looks choppy</td><td>Settings → <strong>Test this computer</strong>. If it says Choppy, set Graphics quality to <strong>Low</strong> and close other tabs.</td></tr>
+  <tr><td>"3D graphics couldn't start"</td><td>Use an up-to-date Chrome, Edge, Firefox or Safari and turn on <strong>hardware acceleration</strong> in the browser settings. A school computer may have it turned off.</td></tr>
+  <tr><td>I can't tell what's around me</td><td>Press <kbd>T</kbd> (controller: D-pad up). The game says where your goal is and what's nearby, how far and which way. It shows as text too, and screen readers read it out.</td></tr>
+  <tr><td>I closed the tab</td><td>Open the game again and choose <strong>Continue</strong> on the title screen.</td></tr>
+</table>
+
+<footer>
+  All four places, and their names, layouts, measurements and barriers, are made up for teaching. The only exception is the spots tagged <span class="tag">From my real audit</span>, which come from an audit of a real apartment building. Fix costs are simplified game estimates. The game was built for a class on the Americans with Disabilities Act and other legislation, using the CHEC-M and CHEC-LV checklists.
+</footer>
+
+</body>
+</html>

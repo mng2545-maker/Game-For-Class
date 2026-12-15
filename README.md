@@ -56,6 +56,10 @@ Your inspection saves as you play. If you quit or close the tab, choose **Contin
 
 All sound is made in code. There are no sound files. You hear footsteps that change with the floor (tile, wood, carpet, grass, gravel), wheelchair wheels (louder on gravel), a cane tapping in low-vision mode, doors, push buttons, door openers, the crosswalk signal, the elevator chime, sea lions, birds and traffic outside, and a hollow echo in the zoo underpass. Sounds come from where things are: left, right, near or far.
 
+## How to play
+
+A printable directions sheet with screenshots is in [`docs/How-To-Play.pdf`](docs/How-To-Play.pdf) (12 pages). The same sheet as a web page is [`docs/how-to-play.html`](docs/how-to-play.html); open it in a browser and choose Print to make your own copy. It covers the controls, every screen from the title to the wrap-up, and what to try when something goes wrong.
+
 ## Play it
 
 **On your computer:** download the repo (green **Code** button → **Download ZIP**), unzip it and double-click `index.html`. It runs in an up-to-date Chrome, Edge, Firefox or Safari and works offline.
@@ -87,6 +91,7 @@ All sound is made in code. There are no sound files. You hear footsteps that cha
 | `js/textures.js` | Textures drawn in code (brick, wood, carpet, tactile domes and more) |
 | `vendor/three.min.js` | three.js r159, the 3D library (MIT License) |
 | `tests/` | Automated tests (see below) |
+| `docs/how-to-play.html`, `docs/How-To-Play.pdf`, `docs/img/` | The directions sheet and its screenshots |
 | `QUALITY.md` | A quality checklist for the game, with the evidence for each item |
 
 ## Change the game
